@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>SQUIDVM v0.3 — SONIC SQUELCH EDITION 🦑🔊</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+  <style>
+    body { margin:0; background:#000; font-family:monospace; overflow:hidden; color:#0f0; }
+    canvas { display:block; }
+    button, input { font-family:monospace; background:#111; color:#0f0; border:1px solid #0f0; padding:8px; }
+  </style>
+</head>
+<body>
+<script>
+// ====================== SQUIDVM v0.3 — SONIC CHAOS ======================
+class SquidVM {
+  constructor(seed) {
+    this.seed = seed || this.generateSeed();
+    this.ledger = [];
+    this.tickCount = 0;
+    this.load();
+    if (this.ledger.length === 0) this.genesis();
+  }
+
+  hash(input) {
+    let h = 0x6b8b4567n;
+    const mul = 0x9e3779b97f4a7c15n;
+    const str = String(input);
+    for (let i = 0; i < str.length; i++) {
+      h = (h * mul) & 0xffffffffffffffffn;
+      h ^= BigInt(str.charCodeAt(i));
+    }
+    return h.toString(16).padStart(16, '0');
+  }
+
+  generateSeed() {
+    let fp = (navigator?.userAgent || '') + (navigator?.language || '') + 
+             screen.width + 'x' + screen.height + Date.now() + Math.random();
+    return this.hash(fp);
+  }
+
+  genesis() {
+    const entry = {
+      squid_id: 'SQD-GENESIS-' + this.seed.substring(0,8),
+      prev_squid: null,
+      state_hash: this.hash('GENESIS' + this.seed),
+      tick: 0,
+      timestamp: Date.now(),
+      delta_summary: '🌊 The squid awakens in the deep...',
+      branch: null
+    };
+    this.ledger.push(entry);
+    this.save();
+  }
+
+  tick(summary) {
+    this.tickCount++;
+    const prev = this.ledger[this.ledger.length-1];
+    const stateInput = (prev ? prev.state_hash : '') + summary + this.tickCount + this.seed;
+    const stateHash = this.hash(stateInput);
+
+    const emojis = ['🦑','🐙','🪼','🐍','🌊','💦','🔊'];
+    const emoji = emojis[parseInt(stateHash.slice(0,2),16) % emojis.length];
+
+    const squidId = `${emoji}SQD-v3-${stateHash.substring(0,12)}-${this.tickCount.toString().padStart(4,'0')}`;
+
+    const entry = {
+      squid_id: squidId,
+      prev_squid: prev.squid_id,
+      state_hash: stateHash,
+      tick: this.tickCount,
+      timestamp: Date.now(),
+      delta_summary: summary,
+      branch: null
+    };
+
+    this.ledger.push(entry);
+    this.save();
+    return entry;
+  }
+
+  save() { if (typeof localStorage !== 'undefined') localStorage.setItem('squidvm_v3', JSON.stringify({seed:this.seed,ledger:this.ledger,tickCount:this.tickCount})); }
+  load() {
+    if (typeof localStorage !== 'undefined') {
+      const saved = localStorage.getItem('squidvm_v3');
+      if (saved) {
+        try {
+          const data = JSON.parse(saved);
+          this.seed = data.seed; this.ledger = data.ledger || []; this.tickCount = data.tickCount || this.ledger.length;
+        } catch(e) {}
+      }
+    }
+  }
+
+  export() { return {version:'v0.3-sonic', seed:this.seed, ledger:this.ledger, final_hash:this.hash(JSON.stringify(this.ledger))}; }
+  rehydrate(data) { if(data.seed) this.seed = data.seed; if(data.ledger){this.ledger=data.ledger; this.tickCount=data.ledger.length;} this.save(); }
+  validate() {
+    for (let i = 1; i < this.ledger.length; i++) {
+      const curr = this.ledger[i], prev = this.ledger[i-1];
+      if (curr.state_hash !== this.hash(prev.state_hash + curr.delta_summary + curr.tick + this.seed)) return false;
+    }
+    return true;
+  }
+}
+
+// ====================== AUDIO ENGINE — PURE WEB AUDIO ======================
+let audioCtx, ambientOsc, ambientGain, masterGain;
+
+function initAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = 0.6;
+  masterGain.connect(audioCtx.destination);
+
+  // Deep ocean rumble (always on)
+  ambientOsc = audioCtx.createOscillator();
+  ambientOsc.type = 'sine';
+  ambientOsc.frequency.value = 24;
+  ambientGain = audioCtx.createGain();
+  ambientGain.gain.value = 0.09;
+  const rumbleFilter = audioCtx.createBiquadFilter();
+  rumbleFilter.type = 'lowpass'; rumbleFilter.frequency.value = 80;
+  ambientOsc.connect(rumbleFilter).connect(ambientGain).connect(masterGain);
+  ambientOsc.start();
+}
+
+function playSquish() {
+  initAudio();
+  const now = audioCtx.currentTime;
+
+  // Juicy noise squelch
+  const noiseBuffer = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.75, audioCtx.sampleRate);
+  const data = noiseBuffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = (Math.random()*2-1) * Math.pow(1 - i/data.length, 2);
+  const noise = audioCtx.createBufferSource(); noise.buffer = noiseBuffer;
+  const noiseLP = audioCtx.createBiquadFilter(); noiseLP.type = 'lowpass'; noiseLP.frequency.setValueAtTime(1400, now); noiseLP.frequency.exponentialRampToValueAtTime(180, now+0.7);
+  const noiseGain = audioCtx.createGain(); noiseGain.gain.setValueAtTime(1.1, now); noiseGain.gain.exponentialRampToValueAtTime(0.001, now+0.72);
+  noise.connect(noiseLP).connect(noiseGain).connect(masterGain);
+  noise.start(now);
+
+  // Deep throat squelch sine
+  const squelch = audioCtx.createOscillator();
+  squelch.type = 'sine';
+  squelch.frequency.setValueAtTime(140 + Math.random()*60, now);
+  squelch.frequency.exponentialRampToValueAtTime(38, now + 0.58);
+  const sqGain = audioCtx.createGain();
+  sqGain.gain.setValueAtTime(1.4, now);
+  sqGain.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+  squelch.connect(sqGain).connect(masterGain);
+  squelch.start(now); squelch.stop(now+0.7);
+
+  // Bubble storm
+  for (let i = 0; i < 8; i++) {
+    setTimeout(() => {
+      const bub = audioCtx.createOscillator();
+      bub.type = 'sine';
+      bub.frequency.value = 620 + Math.random()*1100;
+      const bg = audioCtx.createGain();
+      bg.gain.setValueAtTime(0.35, audioCtx.currentTime);
+      bg.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.09);
+      bub.connect(bg).connect(masterGain);
+      bub.start(); bub.stop(audioCtx.currentTime + 0.11);
+    }, i * 45 + Math.random()*30);
+  }
+}
+
+function playExportChime() {
+  initAudio();
+  const notes = [523.25, 659.25, 783.99, 1046.5]; // C E G C
+  notes.forEach((f,i) => setTimeout(() => {
+    const o = audioCtx.createOscillator(); o.frequency.value = f;
+    const g = audioCtx.createGain(); g.gain.setValueAtTime(0.7, audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime+0.45);
+    o.connect(g).connect(masterGain); o.start(); o.stop(audioCtx.currentTime+0.5);
+  }, i*90));
+}
+
+function playValidateSound(good) {
+  initAudio();
+  const freq = good ? 880 : 180;
+  const dur = good ? 0.35 : 0.9;
+  const o = audioCtx.createOscillator(); o.frequency.value = freq;
+  const g = audioCtx.createGain(); g.gain.setValueAtTime(0.6, audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime+dur);
+  o.connect(g).connect(masterGain); o.start(); o.stop(audioCtx.currentTime+dur);
+}
+
+// ====================== p5.js SKETCH ======================
+let vm, inputBox, tickBtn, exportBtn, validateBtn, volumeSlider;
+let exportData = '';
+
+function setup() {
+  createCanvas(windowWidth, windowHeight);
+  textFont('monospace'); textSize(14);
+
+  vm = new SquidVM('0x3a7b9c1d2e4f5a6b');
+
+  inputBox = createInput(''); inputBox.position(20, height-90); inputBox.size(width-380, 32);
+  inputBox.attribute('placeholder', 'Type summary... then hit TICK or press T');
+
+  tickBtn = createButton('TICK 🦑💦'); tickBtn.position(width-350, height-90);
+  tickBtn.mousePressed(doTick);
+
+  exportBtn = createButton('EXPORT 📤🔊'); exportBtn.position(width-260, height-90);
+  exportBtn.mousePressed(() => {
+    exportData = JSON.stringify(vm.export(), null, 2);
+    copyToClipboard(exportData);
+    playExportChime();
+  });
+
+  validateBtn = createButton('VALIDATE'); validateBtn.position(width-150, height-90);
+  validateBtn.mousePressed(() => {
+    const ok = vm.validate();
+    console.log(ok ? '✅ LEDGER PERFECT' : '❌ TAMPER DETECTED');
+    playValidateSound(ok);
+  });
+
+  volumeSlider = createSlider(0, 100, 65); volumeSlider.position(30, height-45); volumeSlider.style('width','220px');
+  volumeSlider.input(() => { if (masterGain) masterGain.gain.value = volumeSlider.value()/140; });
+
+  // Keyboard
+  window.addEventListener('keydown', e => {
+    if (e.key.toLowerCase() === 't' && document.activeElement !== inputBox.elt) doTick();
+    if (e.key.toLowerCase() === 'e') {
+      exportData = JSON.stringify(vm.export(), null, 2);
+      copyToClipboard(exportData);
+      playExportChime();
+    }
+  });
+}
+
+function doTick() {
+  const summary = inputBox.value().trim() || `Sonic tick @ ${new Date().toLocaleTimeString()}`;
+  vm.tick(summary);
+  playSquish();
+  inputBox.value('');
+  console.log('🦑💦 SQUELCH!');
+}
+
+function draw() {
+  background(4, 8, 18);
+  fill(0, 255, 100);
+  textSize(32); text('🦑 SQUIDVM v0.3 — SONIC SQUELCH EDITION', 30, 60);
+  textSize(14); fill(80);
+  text(`SEED: ${vm.seed.substring(0,16)}...  |  TICKS: ${vm.ledger.length}  |  VOLUME: ${volumeSlider.value()}`, 30, 90);
+
+  if (vm.ledger.length) {
+    const last = vm.ledger[vm.ledger.length-1];
+    fill(0, 255, 180);
+    text(`LAST: ${last.delta_summary.substring(0,70)}${last.delta_summary.length>70?'...':''}`, 30, 120);
+  }
+
+  drawSquidChain();
+  if (exportData) drawExportPreview();
+}
+
+function drawSquidChain() { /* same beautiful tentacle code as v0.2 — unchanged */ 
+  let x = 80, y = 190, spacing = 115;
+  for (let i = 0; i < Math.min(vm.ledger.length, 11); i++) {
+    const entry = vm.ledger[i];
+    const hue = (i*23)%360;
+    push(); colorMode(HSB);
+    if (i > 0) {
+      stroke(hue, 70, 100, 0.35); strokeWeight(4);
+      for (let t=0; t<6; t++) line(x-38, y+sin(frameCount*0.07+i+t)*9, x-spacing+32, y-35+sin(frameCount*0.05+t)*6);
+    }
+    fill(hue, 75, 100); ellipse(x, y, 50, 50);
+    fill(255); ellipse(x+14, y-9, 14, 18); fill(0); ellipse(x+15, y-8, 7, 9);
+    fill(255); textAlign(CENTER); textSize(9);
+    text(entry.squid_id.substring(0,19)+'...', x, y+42);
+    textSize(12); text('#'+entry.tick, x, y+62);
+    pop();
+    x += spacing; if (x > width-90) { x=80; y+=155; }
+  }
+}
+
+function drawExportPreview() {
+  fill(0,255,80,25); rect(width-340, 160, 310, 240);
+  fill(0,255,120); textSize(10); textAlign(LEFT);
+  text(exportData.substring(0,320)+'...', width-330, 185);
+}
+
+function copyToClipboard(text) {
+  const el = document.createElement('textarea'); el.value = text; document.body.appendChild(el);
+  el.select(); document.execCommand('copy'); el.remove();
+}
+
+// Resize handler
+function windowResized() { resizeCanvas(windowWidth, windowHeight); }
+</script>
+</body>
+</html>

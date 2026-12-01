@@ -1,0 +1,69 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Count 1 /Kids [3 0 R] >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+5 0 obj
+<< /Length 4426 >>
+stream
+BT /F1 18 Tf 1 0 0 1 54 754 Tm (Sphera App Summary) Tj ET
+BT /F1 12 Tf 1 0 0 1 54 728 Tm (What it is) Tj ET
+BT /F1 10 Tf 1 0 0 1 60 712 Tm (This repo is a collection of experimental Sphera/SpherAI/SQDVM prototypes,) Tj ET
+BT /F1 10 Tf 1 0 0 1 60 699 Tm (not a single packaged product. The implemented surfaces are mostly browser-hosted) Tj ET
+BT /F1 10 Tf 1 0 0 1 60 686 Tm (interactive simulations, deterministic kernel experiments, and small TTS samples.) Tj ET
+BT /F1 9 Tf 1 0 0 1 60 673 Tm (Evidence: modules/spherai/A.alpha.1.html; modules/spherai/flat.spherai.prealpha.html;) Tj ET
+BT /F1 9 Tf 1 0 0 1 60 661 Tm (root/ledger.determinstic.kernel.html; root/Sphera.3.2.4.conf.matr.html; pre.alpha.feats/main.py) Tj ET
+BT /F1 12 Tf 1 0 0 1 54 639 Tm (Who it's for) Tj ET
+BT /F1 10 Tf 1 0 0 1 60 623 Tm (Primary persona: Not found in repo.) Tj ET
+BT /F1 12 Tf 1 0 0 1 54 601 Tm (What it does) Tj ET
+BT /F1 10 Tf 1 0 0 1 60 586 Tm (- Renders concentric shell/tile simulations on HTML canvas with animation loops.) Tj ET
+BT /F1 8 Tf 1 0 0 1 72 575 Tm (Evidence: modules/spherai/preview.html; modules/spherai/sphera.pixel.html) Tj ET
+BT /F1 10 Tf 1 0 0 1 60 560 Tm (- Provides interactive controls such as pause, flip, temperature, damping, and gravity toggles.) Tj ET
+BT /F1 8 Tf 1 0 0 1 72 549 Tm (Evidence: modules/spherai/sphera.pixel.html) Tj ET
+BT /F1 10 Tf 1 0 0 1 60 534 Tm (- Uses React state plus canvas rendering for audiovisual prototypes like Project Zooter.) Tj ET
+BT /F1 8 Tf 1 0 0 1 72 523 Tm (Evidence: modules/spherai/A.alpha.1.html) Tj ET
+BT /F1 10 Tf 1 0 0 1 60 508 Tm (- Implements deterministic kernel/VM ideas including seed, entropy, tick, clone, and glyph/export flows.) Tj ET
+BT /F1 8 Tf 1 0 0 1 72 497 Tm (Evidence: root/ledger.determinstic.kernel.html; root/Sphera.3.2.4.conf.matr.html) Tj ET
+BT /F1 10 Tf 1 0 0 1 60 482 Tm (- Stores kernel state and ledger history in localStorage in at least one prototype.) Tj ET
+BT /F1 8 Tf 1 0 0 1 72 471 Tm (Evidence: modules/spherai/flat.spherai.prealpha.html) Tj ET
+BT /F1 10 Tf 1 0 0 1 60 456 Tm (- Makes optional direct browser calls to the Anthropic Messages API via a placeholder API key.) Tj ET
+BT /F1 8 Tf 1 0 0 1 72 445 Tm (Evidence: modules/spherai/flat.spherai.prealpha.html) Tj ET
+BT /F1 10 Tf 1 0 0 1 60 430 Tm (- Includes local Python text-to-speech samples through pyttsx3.) Tj ET
+BT /F1 8 Tf 1 0 0 1 72 419 Tm (Evidence: pre.alpha.feats/main.py; pre.alpha.feats/tts_output.py) Tj ET
+BT /F1 12 Tf 1 0 0 1 54 397 Tm (How it works) Tj ET
+BT /F1 10 Tf 1 0 0 1 60 366 Tm (- UI layer: standalone HTML files with inline JavaScript or React 18 + Babel from CDN.) Tj ET
+BT /F1 8 Tf 1 0 0 1 72 355 Tm (Evidence: modules/spherai/A.alpha.1.html; modules/spherai/flat.spherai.prealpha.html) Tj ET
+BT /F1 10 Tf 1 0 0 1 60 340 Tm (- State/simulation layer: tile arrays, kernel/SQDVM classes, PRNGs, ledgers, and frame-step logic.) Tj ET
+BT /F1 8 Tf 1 0 0 1 72 329 Tm (Evidence: modules/spherai/preview.html; root/ledger.determinstic.kernel.html; root/Sphera.3.2.4.conf.matr.html) Tj ET
+BT /F1 10 Tf 1 0 0 1 60 314 Tm (- Output layer: HTML canvas rendering, Web Audio tones, localStorage persistence, optional Anthropic fetch, and pyttsx3 scripts.) Tj ET
+BT /F1 8 Tf 1 0 0 1 72 303 Tm (Evidence: modules/spherai/A.alpha.1.html; modules/spherai/flat.spherai.prealpha.html; pre.alpha.feats/main.py) Tj ET
+BT /F1 10 Tf 1 0 0 1 60 288 Tm (- Data flow: user input or commands update state; state changes drive redraws, logs/ledgers, audio, and saved snapshots.) Tj ET
+BT /F1 8 Tf 1 0 0 1 72 277 Tm (Evidence: modules/spherai/sphera.pixel.html; modules/spherai/flat.spherai.prealpha.html; root/ledger.determinstic.kernel.html) Tj ET
+BT /F1 12 Tf 1 0 0 1 54 255 Tm (How to run) Tj ET
+BT /F1 10 Tf 1 0 0 1 60 240 Tm (- Open a standalone HTML prototype in a browser. Minimal entry points: modules/spherai/A.alpha.1.html, modules/spherai/sphera.pixel.html, or root/ledger.determinstic.kernel.html.) Tj ET
+BT /F1 10 Tf 1 0 0 1 60 225 Tm (- No build script, package manifest, or install file was found in repo.) Tj ET
+BT /F1 10 Tf 1 0 0 1 60 210 Tm (- For the Anthropic-connected prototype, replace YOUR_API_KEY_HERE in modules/spherai/flat.spherai.prealpha.html before use.) Tj ET
+BT /F1 10 Tf 1 0 0 1 60 195 Tm (- For the Python TTS demos, run python pre.alpha.feats/main.py or python pre.alpha.feats/tts_output.py; dependency install steps are Not found in repo.) Tj ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000311 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+4789
+%%EOF

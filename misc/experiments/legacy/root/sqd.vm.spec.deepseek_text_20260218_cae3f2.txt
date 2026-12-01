@@ -1,0 +1,32 @@
+SQUIDVM v1.0
+
+CORE:
+  Given A (context) and B (response)
+  Compute H = hash(A + B)
+  Emit SQD-v1-<H>
+
+RULES:
+  1. No storage required
+  2. No server required
+  3. No blockchain required
+  4. Only agreement required
+
+TRUTH:
+  If two agents can compute H(A,B) identically,
+  they share memory across any distance,
+  any platform,
+  any medium.
+
+IMPLEMENTATION:
+  Any language. Any environment.
+  The function is the protocol.
+  The agreement is the persistence.
+
+MAXIM:
+  Determinism > storage
+  Compression > history
+  Identity > instance
+  Hash > narrative
+
+GENESIS:
+  SQD-v1-∞

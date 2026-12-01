@@ -1,0 +1,14 @@
+# Keep binary artifacts out of text diffs.
+*.docx binary
+*.gba binary
+*.gif binary
+*.jpg binary
+*.mkv binary
+*.mov binary
+*.mp3 binary
+*.mp4 binary
+*.pdf binary
+*.png binary
+*.pptx binary
+*.sav binary
+*.webp binary

@@ -1,0 +1,370 @@
+import { useState, useEffect, useRef, useCallback } from "react";
+
+const W = 800, H = 800, CX = W/2, CY = H/2;
+const SHELLS = 5, RINGS = 7, TPR = 16;
+const SHELL_R = (s) => 55 + s * 68;
+const TILT = (s) => 0.32 + s * 0.03;
+const HUES = [0, 40, 90, 180, 260];
+
+function makeTiles() {
+  const t = [];
+  for (let s = 0; s < SHELLS; s++)
+    for (let r = 0; r < RINGS; r++)
+      for (let i = 0; i < TPR; i++)
+        t.push({
+          s, r, i,
+          spin: Math.random()>0.5?1:-1,
+          vLon: (Math.random()-0.5)*0.02,
+          vLat: (Math.random()-0.5)*0.01,
+          dLon: 0,
+          dLat: 0,
+          energy: 0,
+          pressure: 0,
+        });
+  return t;
+}
+
+function idx(tiles, s, r, i) {
+  return tiles.find(t => t.s===s && t.r===r && t.i===((i+TPR)%TPR));
+}
+
+export default function Supersphere() {
+  const canvasRef = useRef(null);
+  const graphCanvasRef = useRef(null); // for mini magnetization graph
+  const tilesRef = useRef(makeTiles());
+  const frameRef = useRef(0);
+  const coneRef = useRef(0);
+  const magHistoryRef = useRef([]); // stores last N magnetization values
+  const [temp, setTemp] = useState(2.3);
+  const [running, setRunning] = useState(true);
+  const [selected, setSelected] = useState(null);
+  const [stats, setStats] = useState({ M: 0, frame: 0 });
+  const [gravityEnabled, setGravityEnabled] = useState(true);
+  const [damping, setDamping] = useState(0.92);
+  const tempRef = useRef(2.3);
+  tempRef.current = temp;
+
+  const step = useCallback(() => {
+    const tiles = tilesRef.current;
+    const T = tempRef.current;
+
+    // 1. Ising metropolis flips
+    for (let k = 0; k < 12; k++) {
+      const idx2 = Math.floor(Math.random() * tiles.length);
+      const t = tiles[idx2];
+      const neighbors = [
+        idx(tiles, t.s, t.r, t.i-1),
+        idx(tiles, t.s, t.r, t.i+1),
+        idx(tiles, t.s, (t.r-1+RINGS)%RINGS, t.i),
+        idx(tiles, t.s, (t.r+1)%RINGS, t.i),
+      ].filter(Boolean);
+      const sumN = neighbors.reduce((a,n)=>a+n.spin,0);
+      const dE = 2 * t.spin * sumN;
+      t.energy = dE;
+      if (dE < 0 || Math.random() < Math.exp(-dE / Math.max(T, 0.01))) t.spin *= -1;
+    }
+
+    // 2. Compute pressure from spin gradient (lateral only)
+    tiles.forEach(t => {
+      const right = idx(tiles, t.s, t.r, t.i+1);
+      const up    = idx(tiles, t.s, (t.r+1)%RINGS, t.i);
+      const dLon  = right ? (right.spin - t.spin) * 0.008 : 0;
+      const dLat  = up    ? (up.spin    - t.spin) * 0.006 : 0;
+      t.pressure  = Math.abs(dLon) + Math.abs(dLat);
+      t.vLon += dLon;
+      t.vLat += dLat;
+      // apply damping from slider
+      t.vLon *= damping;
+      t.vLat *= damping;
+      t.vLon = Math.max(-0.06, Math.min(0.06, t.vLon));
+      t.vLat = Math.max(-0.04, Math.min(0.04, t.vLat));
+      t.dLon = (t.dLon + t.vLon + Math.PI*2) % (Math.PI*2);
+      t.dLat += t.vLat;
+      t.dLat = Math.max(-0.4, Math.min(0.4, t.dLat));
+    });
+
+    // 3. Inter-shell gravity (toggleable)
+    if (gravityEnabled) {
+      for (let s = 1; s < SHELLS; s++) {
+        const inner = tiles.filter(t => t.s === s-1);
+        const outer = tiles.filter(t => t.s === s);
+        const innerMag = inner.reduce((a,t)=>a+t.spin,0) / inner.length;
+        outer.forEach(t => {
+          t.vLon += innerMag * 0.0008;
+        });
+      }
+    }
+
+    // Update magnetization history for graph
+    const totalSpin = tiles.reduce((a,t)=>a+t.spin,0);
+    const mag = totalSpin / tiles.length;
+    magHistoryRef.current.push(mag);
+    if (magHistoryRef.current.length > 120) magHistoryRef.current.shift();
+
+  }, [damping, gravityEnabled]);
+
+  // Draw the mini magnetization graph
+  const drawGraph = useCallback(() => {
+    const graphCanvas = graphCanvasRef.current;
+    if (!graphCanvas) return;
+    const ctx = graphCanvas.getContext("2d");
+    const w = graphCanvas.width, h = graphCanvas.height;
+    ctx.clearRect(0, 0, w, h);
+    
+    const history = magHistoryRef.current;
+    if (history.length < 2) return;
+
+    // Draw background
+    ctx.fillStyle = "#0a0a14";
+    ctx.fillRect(0, 0, w, h);
+    
+    // Draw axes
+    ctx.strokeStyle = "#333";
+    ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    ctx.moveTo(20, 10); ctx.lineTo(20, h-10);
+    ctx.moveTo(20, h-10); ctx.lineTo(w-10, h-10);
+    ctx.stroke();
+
+    // Draw magnetization line
+    const minMag = -1, maxMag = 1;
+    const xStep = (w - 30) / (history.length - 1);
+    ctx.beginPath();
+    ctx.strokeStyle = "#ffd43b";
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < history.length; i++) {
+      const x = 20 + i * xStep;
+      const y = h-10 - ((history[i] - minMag) / (maxMag - minMag)) * (h-30);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Label
+    ctx.font = "8px monospace";
+    ctx.fillStyle = "#888";
+    ctx.fillText("M", 5, 15);
+  }, []);
+
+  useEffect(() => {
+    if (!running) return;
+    let af, last = 0;
+    const loop = (ts) => {
+      if (ts - last > 28) {
+        step();
+        coneRef.current += 0.008;
+        frameRef.current++;
+        if (frameRef.current % 8 === 0) {
+          const tiles = tilesRef.current;
+          const M = tiles.reduce((a,t)=>a+t.spin,0)/tiles.length;
+          setStats({ M: M.toFixed(3), frame: frameRef.current });
+          drawGraph(); // update graph every few frames
+        }
+        draw();
+        last = ts;
+      }
+      af = requestAnimationFrame(loop);
+    };
+    af = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(af);
+  }, [running, step, drawGraph]);
+
+  function getTilePos(t) {
+    const sR = SHELL_R(t.s);
+    const tilt = TILT(t.s);
+    const ringAngle = (t.r / RINGS) * Math.PI + t.dLat;
+    const lonAngle  = (t.i / TPR) * Math.PI * 2 + t.dLon + coneRef.current * (1 + t.s * 0.12);
+    const ringY     = Math.cos(Math.max(0.05, Math.min(Math.PI-0.05, ringAngle)));
+    const ringScale = Math.sin(Math.max(0.05, Math.min(Math.PI-0.05, ringAngle)));
+    const projY     = CY + ringY * sR * tilt * 2.4;
+    const projR     = sR * ringScale;
+    const x = CX + Math.cos(lonAngle) * projR;
+    const y = projY + Math.sin(lonAngle) * projR * tilt;
+    return { x, y, scale: ringScale, depth: ringY };
+  }
+
+  function draw() {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, W, H);
+
+    // bg
+    const bg = ctx.createRadialGradient(CX,CY,0,CX,CY,W/2);
+    bg.addColorStop(0,"#060008"); bg.addColorStop(1,"#000005");
+    ctx.fillStyle = bg; ctx.fillRect(0,0,W,H);
+
+    const tiles = tilesRef.current;
+
+    // shell outlines
+    for (let s = SHELLS-1; s >= 0; s--) {
+      const sR = SHELL_R(s), tilt = TILT(s);
+      ctx.beginPath();
+      ctx.ellipse(CX, CY, sR, sR*tilt*2.4, 0, 0, Math.PI*2);
+      ctx.strokeStyle = `hsla(${HUES[s]},50%,25%,0.15)`;
+      ctx.lineWidth = 0.5; ctx.stroke();
+    }
+
+    // sort tiles back-to-front
+    const sorted = [...tiles].sort((a,b) => {
+      const pa = getTilePos(a), pb = getTilePos(b);
+      return pa.depth - pb.depth;
+    });
+
+    sorted.forEach(t => {
+      const { x, y, scale } = getTilePos(t);
+      const hue = HUES[t.s];
+      const lit = t.spin===1 ? 55 : 22;
+      const sat = 70 + t.pressure * 80;
+      const sz = 3 + scale * 7;
+      const isSel = selected && selected.s===t.s && selected.r===t.r && selected.i===t.i;
+
+      // pressure glow
+      if (t.pressure > 0.01) {
+        ctx.beginPath();
+        ctx.arc(x, y, sz + t.pressure*30, 0, Math.PI*2);
+        const gl = ctx.createRadialGradient(x,y,0,x,y,sz+t.pressure*30);
+        gl.addColorStop(0, `hsla(${hue},80%,60%,${t.pressure*0.4})`);
+        gl.addColorStop(1, "transparent");
+        ctx.fillStyle = gl; ctx.fill();
+      }
+
+      // velocity arrow
+      if (Math.abs(t.vLon) > 0.005 || Math.abs(t.vLat) > 0.003) {
+        const vx = t.vLon * scale * 60;
+        const vy = t.vLat * 40;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + vx, y + vy);
+        ctx.strokeStyle = `hsla(${hue},70%,60%,0.4)`;
+        ctx.lineWidth = 0.8; ctx.stroke();
+      }
+
+      // tile
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(t.dLon * 0.5);
+      ctx.fillStyle = `hsl(${hue},${Math.min(sat,100)}%,${lit}%)`;
+      ctx.strokeStyle = isSel ? "#fff" : `hsla(${hue},60%,50%,0.5)`;
+      ctx.lineWidth = isSel ? 1.5 : 0.4;
+      ctx.fillRect(-sz/2, -sz/2, sz, sz);
+      ctx.strokeRect(-sz/2, -sz/2, sz, sz);
+      ctx.restore();
+
+      // spin dot
+      ctx.beginPath();
+      ctx.arc(x, y, 1, 0, Math.PI*2);
+      ctx.fillStyle = t.spin===1 ? "rgba(255,255,255,0.6)" : "rgba(80,80,80,0.4)";
+      ctx.fill();
+    });
+
+    // conic rays
+    for (let i = -3; i <= 3; i++) {
+      const a = coneRef.current + i * Math.PI/12;
+      ctx.beginPath();
+      ctx.moveTo(CX, CY);
+      ctx.lineTo(CX + Math.cos(a)*W*0.55, CY + Math.sin(a)*W*0.22);
+      ctx.strokeStyle = `rgba(255,240,100,${0.03 + 0.015*(3-Math.abs(i))})`;
+      ctx.lineWidth = 1; ctx.stroke();
+    }
+
+    // origin
+    ctx.beginPath(); ctx.arc(CX,CY,5,0,Math.PI*2);
+    const og = ctx.createRadialGradient(CX,CY,0,CX,CY,5);
+    og.addColorStop(0,"#ffffff"); og.addColorStop(1,"rgba(255,255,100,0.3)");
+    ctx.fillStyle=og; ctx.fill();
+  }
+
+  const handleClick = useCallback(e => {
+    const rect = canvasRef.current.getBoundingClientRect();
+    const mx = (e.clientX - rect.left)*(W/rect.width);
+    const my = (e.clientY - rect.top)*(H/rect.height);
+    let best=null, bestD=18;
+    tilesRef.current.forEach(t => {
+      const {x,y} = getTilePos(t);
+      const d = Math.hypot(mx-x, my-y);
+      if (d < bestD) { bestD=d; best=t; }
+    });
+    setSelected(best ? {...best} : null);
+  }, []);
+
+  const flipSelectedSpin = () => {
+    if (!selected) return;
+    // find the actual tile object in tilesRef
+    const tile = tilesRef.current.find(t => 
+      t.s === selected.s && t.r === selected.r && t.i === selected.i
+    );
+    if (tile) {
+      tile.spin *= -1;
+      setSelected({...tile}); // update selected to show new spin
+    }
+  };
+
+  return (
+    <div style={{ background:"#000005", minHeight:"100vh", display:"flex", flexDirection:"column", alignItems:"center", padding:16, fontFamily:"monospace", color:"#aaa" }}>
+      <div style={{ marginBottom:6, letterSpacing:4, color:"#9775fa", fontSize:16 }}>SUPERSPHERE v2.1</div>
+      <div style={{ fontSize:10, color:"#333", marginBottom:8 }}>lateral 2-axis tile flow · ising pressure waves · inter-shell gravity · conic from ○</div>
+
+      <canvas ref={canvasRef} width={W} height={H}
+        style={{ width:"100%", maxWidth:W, borderRadius:8, border:"1px solid #111133", cursor:"crosshair" }}
+        onClick={handleClick} />
+
+      {/* Mini magnetization graph */}
+      <canvas ref={graphCanvasRef} width={180} height={40} style={{ marginTop:8, background:"#0a0a14", borderRadius:4, border:"1px solid #222" }} />
+
+      <div style={{ display:"flex", gap:12, marginTop:10, alignItems:"center", flexWrap:"wrap", justifyContent:"center" }}>
+        <button onClick={() => setRunning(r=>!r)}
+          style={{ background:running?"#1a3a1a":"#3a1a1a", color:running?"#69db7c":"#ff6b6b", border:`1px solid ${running?"#69db7c":"#ff6b6b"}`, borderRadius:4, padding:"4px 12px", cursor:"pointer", fontSize:11 }}>
+          {running ? "⏸ pause" : "▶ run"}
+        </button>
+
+        <div style={{ fontSize:11, color:"#555" }}>T:
+          <input type="range" min="0.1" max="5" step="0.05" value={temp}
+            onChange={e => setTemp(parseFloat(e.target.value))}
+            style={{ marginLeft:8, width:100 }} />
+          <span style={{ color:"#ffd43b", marginLeft:6 }}>{temp.toFixed(2)}</span>
+        </div>
+
+        <div style={{ fontSize:11, color:"#555" }}>Damping:
+          <input type="range" min="0.8" max="0.99" step="0.01" value={damping}
+            onChange={e => setDamping(parseFloat(e.target.value))}
+            style={{ marginLeft:8, width:100 }} />
+          <span style={{ color:"#4dabf7", marginLeft:6 }}>{damping.toFixed(2)}</span>
+        </div>
+
+        <label style={{ fontSize:11, color:"#555", display:"flex", alignItems:"center" }}>
+          <input type="checkbox" checked={gravityEnabled} onChange={e => setGravityEnabled(e.target.checked)} style={{ marginRight:4 }} />
+          Gravity
+        </label>
+
+        <button onClick={() => { tilesRef.current = makeTiles(); magHistoryRef.current = []; }}
+          style={{ background:"#0a0a2a", color:"#4dabf7", border:"1px solid #4dabf7", borderRadius:4, padding:"4px 12px", cursor:"pointer", fontSize:11 }}>
+          ⟳ reset
+        </button>
+      </div>
+
+      <div style={{ marginTop:8, fontSize:11, color:"#444" }}>
+        M = <span style={{ color:"#ffd43b" }}>{stats.M}</span>
+        &nbsp;·&nbsp; frame = <span style={{ color:"#9775fa" }}>{stats.frame}</span>
+        &nbsp;·&nbsp; tiles = <span style={{ color:"#4dabf7" }}>{SHELLS*RINGS*TPR}</span>
+      </div>
+
+      {selected && (
+        <div style={{ marginTop:8, background:"#050510", border:"1px solid #1a1a3a", borderRadius:8, padding:"10px 16px", fontSize:11, minWidth:280 }}>
+          <span style={{ color:"#9775fa" }}>// tile</span><br/>
+          shell <span style={{ color:"#ffd43b" }}>{selected.s}</span> · ring <span style={{ color:"#69db7c" }}>{selected.r}</span> · i <span style={{ color:"#4dabf7" }}>{selected.i}</span><br/>
+          spin: <span style={{ color:selected.spin===1?"#ff6b6b":"#4dabf7" }}>{selected.spin===1?"↑ +1":"↓ -1"}</span><br/>
+          vLon: <span style={{ color:"#ffa94d" }}>{selected.vLon?.toFixed(4)}</span> · vLat: <span style={{ color:"#f783ac" }}>{selected.vLat?.toFixed(4)}</span><br/>
+          pressure: <span style={{ color:"#ff6b6b" }}>{selected.pressure?.toFixed(4)}</span><br/>
+          <button onClick={flipSelectedSpin} style={{ marginTop:6, background:"#1a1a3a", border:"1px solid #4dabf7", color:"#4dabf7", borderRadius:4, padding:"2px 8px", cursor:"pointer", fontSize:10 }}>
+            ↻ Flip Spin
+          </button>
+        </div>
+      )}
+
+      <div style={{ marginTop:8, fontSize:10, color:"#1a1a1a", maxWidth:W, lineHeight:1.8 }}>
+        // tiles slide laterally on shell surface only · velocity arrows show flow direction · pressure glows at spin boundaries · inner shell magnetization pulls outer rings · T~2.27 = critical point
+      </div>
+    </div>
+  );
+}

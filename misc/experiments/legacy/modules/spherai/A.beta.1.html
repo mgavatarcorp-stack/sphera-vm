@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A.beta.1 - Gallery Tiles</title>
+<style>
+  :root {
+    --paper: #f7f1e5;
+    --paper-2: #efe6d4;
+    --ink: #1d2b2d;
+    --muted: #6e786f;
+    --line: rgba(29, 43, 45, 0.14);
+    --moss: #456350;
+    --rust: #91634a;
+    --slate: #446a8b;
+    --gold: #b88f50;
+    --card: rgba(255, 252, 246, 0.84);
+    --shadow: 0 20px 60px rgba(36, 27, 19, 0.08);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    color: var(--ink);
+    font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
+    background:
+      radial-gradient(circle at top, rgba(68, 106, 139, 0.10), transparent 28%),
+      radial-gradient(circle at bottom right, rgba(145, 99, 74, 0.08), transparent 24%),
+      linear-gradient(180deg, #faf5ea, #efe4d0);
+  }
+
+  .shell {
+    max-width: 1520px;
+    margin: 0 auto;
+    padding: 24px;
+  }
+
+  .hero {
+    margin-bottom: 16px;
+  }
+
+  .eyebrow {
+    display: inline-block;
+    margin-bottom: 10px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: rgba(69, 99, 80, 0.06);
+    color: var(--moss);
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+  }
+
+  h1 {
+    margin: 0 0 8px;
+    font-size: clamp(38px, 6vw, 64px);
+    line-height: 0.92;
+    letter-spacing: -1.5px;
+  }
+
+  .lead {
+    margin: 0;
+    max-width: 940px;
+    color: var(--muted);
+    font-size: 17px;
+    line-height: 1.52;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    gap: 18px;
+    align-items: start;
+  }
+
+  .panel {
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    background: var(--card);
+    backdrop-filter: blur(8px);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+
+  .panel-head {
+    padding: 16px 18px;
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(69,99,80,0.05), rgba(255,255,255,0));
+  }
+
+  .panel-head h2,
+  .section h3 {
+    margin: 0 0 6px;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1.05px;
+    color: var(--moss);
+    font-family: Consolas, "Courier New", monospace;
+  }
+
+  .panel-head p,
+  .section p,
+  .micro,
+  li {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+    font-family: Consolas, "Courier New", monospace;
+  }
+
+  .canvas-wrap {
+    padding: 16px;
+  }
+
+  #main {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    display: block;
+    border-radius: 18px;
+    border: 1px solid var(--line);
+    background: radial-gradient(circle at center, #fffdf7, #efe6d4);
+  }
+
+  .main-footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+    color: var(--muted);
+    font-size: 12px;
+    font-family: Consolas, "Courier New", monospace;
+  }
+
+  .sidebar {
+    display: grid;
+    gap: 14px;
+  }
+
+  .section {
+    padding: 16px 18px;
+    border-top: 1px solid var(--line);
+  }
+
+  .section:first-child {
+    border-top: 0;
+  }
+
+  .button-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  button,
+  a.action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: rgba(255,255,255,0.74);
+    color: var(--ink);
+    text-decoration: none;
+    cursor: pointer;
+    font-size: 12px;
+    font-family: Consolas, "Courier New", monospace;
+    transition: transform 120ms ease, border-color 120ms ease, background 120ms ease;
+  }
+
+  button:hover,
+  a.action:hover {
+    transform: translateY(-1px);
+    border-color: rgba(69, 99, 80, 0.35);
+    background: rgba(69, 99, 80, 0.05);
+  }
+
+  button.primary {
+    background: linear-gradient(180deg, rgba(68,106,139,0.12), rgba(68,106,139,0.05));
+    border-color: rgba(68,106,139,0.22);
+  }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .stat {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 10px 11px;
+    background: rgba(255,255,255,0.44);
+  }
+
+  .stat-label {
+    color: var(--muted);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    font-family: Consolas, "Courier New", monospace;
+  }
+
+  .stat-value {
+    margin-top: 6px;
+    font-size: 22px;
+    line-height: 1;
+  }
+
+  .control {
+    margin-top: 10px;
+  }
+
+  .control:first-of-type {
+    margin-top: 0;
+  }
+
+  .control-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 5px;
+    color: var(--muted);
+    font-size: 12px;
+    font-family: Consolas, "Courier New", monospace;
+  }
+
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--moss);
+  }
+
+  .detail-card,
+  .check-item {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 11px;
+    background: rgba(255,255,255,0.48);
+  }
+
+  .detail-grid {
+    display: grid;
+    gap: 8px;
+  }
+
+  .detail-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+  }
+
+  .detail-row span:first-child {
+    color: var(--muted);
+  }
+
+  .detail-row span:last-child {
+    text-align: right;
+  }
+
+  #galleryLink {
+    width: 100%;
+    margin-top: 10px;
+  }
+
+  .checklist {
+    display: grid;
+    gap: 8px;
+  }
+
+  .check-item {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: center;
+    font-family: Consolas, "Courier New", monospace;
+  }
+
+  .check-copy {
+    min-width: 0;
+  }
+
+  .check-copy strong {
+    display: block;
+    margin-bottom: 3px;
+    font-size: 12px;
+  }
+
+  .check-copy span {
+    display: block;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.35;
+  }
+
+  .roadmap .check-item {
+    opacity: 0.78;
+  }
+
+  .roadmap input {
+    pointer-events: none;
+  }
+
+  #graph {
+    width: 100%;
+    height: 130px;
+    display: block;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: rgba(255,255,255,0.58);
+  }
+
+  @media (max-width: 1220px) {
+    .layout {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <section class="hero">
+    <div class="eyebrow">A.beta.1 / gallery tiles</div>
+    <h1>Ising tiles, but with somewhere to go.</h1>
+    <p class="lead">This build tightens the tile model instead of exploding outward. The sphere stays calmer, the Ising interactions are more legible, and each tile can carry a lightweight pointer to an artifact in <code>field.gallery</code>. Hover or click a tile to inspect what it points toward.</p>
+  </section>
+
+  <div class="layout">
+    <main class="panel">
+      <div class="panel-head">
+        <h2>Sphere Field</h2>
+        <p>Pause, tune, single-step, and inspect. This version favors slower rotation, better shell coupling, and clearer tile identity over spectacle.</p>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="main" width="920" height="920"></canvas>
+        <div class="main-footer">
+          <div id="statusLine">status: running / gallery pointers: on / hover inspect: on</div>
+          <div id="selectionLine">selection: none</div>
+        </div>
+      </div>
+    </main>
+
+    <aside class="sidebar">
+      <section class="panel">
+        <div class="section">
+          <h3>Transport</h3>
+          <div class="button-row">
+            <button id="toggleRun" class="primary">Pause</button>
+            <button id="stepFrame">Step</button>
+            <button id="randomizePointers">Repoint Tiles</button>
+            <button id="reseedField">Reseed Field</button>
+          </div>
+        </div>
+
+        <div class="section">
+          <h3>Build Stats</h3>
+          <div class="stats">
+            <div class="stat">
+              <div class="stat-label">Magnetization</div>
+              <div class="stat-value" id="magValue">0.000</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">Avg Pressure</div>
+              <div class="stat-value" id="pressureValue">0.000</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">Running</div>
+              <div class="stat-value" id="runningValue">Yes</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">Selected</div>
+              <div class="stat-value" id="selectedValue">0</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section">
+          <h3>Controls</h3>
+          <div class="control">
+            <div class="control-top"><span>Temperature</span><span id="tempOut">1.95</span></div>
+            <input id="temp" type="range" min="0.10" max="5.00" step="0.01" value="1.95">
+          </div>
+          <div class="control">
+            <div class="control-top"><span>Damping</span><span id="dampingOut">0.926</span></div>
+            <input id="damping" type="range" min="0.850" max="0.995" step="0.001" value="0.926">
+          </div>
+          <div class="control">
+            <div class="control-top"><span>Rotation speed</span><span id="rotationSpeedOut">0.0048</span></div>
+            <input id="rotationSpeed" type="range" min="0.0000" max="0.0200" step="0.0001" value="0.0048">
+          </div>
+          <div class="control">
+            <div class="control-top"><span>Pressure gain</span><span id="pressureGainOut">1.05</span></div>
+            <input id="pressureGain" type="range" min="0.10" max="3.00" step="0.01" value="1.05">
+          </div>
+          <div class="control">
+            <div class="control-top"><span>Shell coupling</span><span id="shellCouplingOut">0.72</span></div>
+            <input id="shellCoupling" type="range" min="0.00" max="1.50" step="0.01" value="0.72">
+          </div>
+          <div class="control">
+            <div class="control-top"><span>Flip attempts</span><span id="flipAttemptsOut">18</span></div>
+            <input id="flipAttempts" type="range" min="2" max="80" step="1" value="18">
+          </div>
+        </div>
+
+        <div class="section">
+          <h3>Tile Inspector</h3>
+          <div class="detail-card">
+            <div class="detail-grid">
+              <div class="detail-row"><span>Tile</span><span id="tileId">none</span></div>
+              <div class="detail-row"><span>Spin</span><span id="tileSpin">-</span></div>
+              <div class="detail-row"><span>Pressure</span><span id="tilePressure">-</span></div>
+              <div class="detail-row"><span>Energy</span><span id="tileEnergy">-</span></div>
+              <div class="detail-row"><span>Artifact</span><span id="tileArtifact">-</span></div>
+              <div class="detail-row"><span>Shared tiles</span><span id="tileShared">-</span></div>
+            </div>
+            <a id="galleryLink" class="action" href="field.gallery.html" target="_blank" rel="noreferrer">Open gallery entry</a>
+          </div>
+        </div>
+
+        <div class="section">
+          <h3>Field Graph</h3>
+          <canvas id="graph" width="340" height="130"></canvas>
+        </div>
+
+        <div class="section">
+          <h3>Implemented</h3>
+          <div class="checklist">
+            <label class="check-item">
+              <div class="check-copy">
+                <strong>Gallery pointers</strong>
+                <span>Tiles keep randomized links to gallery artifacts.</span>
+              </div>
+              <input id="flagGalleryPointers" type="checkbox" checked>
+            </label>
+            <label class="check-item">
+              <div class="check-copy">
+                <strong>Hover inspect</strong>
+                <span>Nearest tile details update live under the cursor.</span>
+              </div>
+              <input id="flagHoverInspect" type="checkbox" checked>
+            </label>
+            <label class="check-item">
+              <div class="check-copy">
+                <strong>Shell coupling</strong>
+                <span>Inner and outer shells now affect the local Ising field.</span>
+              </div>
+              <input id="flagShellCoupling" type="checkbox" checked>
+            </label>
+            <label class="check-item">
+              <div class="check-copy">
+                <strong>Auto rotate</strong>
+                <span>Slow sphere drift to keep the field readable in motion.</span>
+              </div>
+              <input id="flagAutoRotate" type="checkbox" checked>
+            </label>
+            <label class="check-item">
+              <div class="check-copy">
+                <strong>Quiet palette</strong>
+                <span>Use artifact hues without screaming neon everywhere.</span>
+              </div>
+              <input id="flagQuietPalette" type="checkbox" checked>
+            </label>
+          </div>
+        </div>
+
+        <div class="section roadmap">
+          <h3>Roadmap</h3>
+          <div class="checklist">
+            <label class="check-item">
+              <div class="check-copy">
+                <strong>Freeze-frame export</strong>
+                <span>Save the current tile field as an artifact candidate.</span>
+              </div>
+              <input type="checkbox" disabled>
+            </label>
+            <label class="check-item">
+              <div class="check-copy">
+                <strong>Artifact clustering</strong>
+                <span>Let tiles sharing an artifact bias toward local constellations.</span>
+              </div>
+              <input type="checkbox" disabled>
+            </label>
+            <label class="check-item">
+              <div class="check-copy">
+                <strong>Saved presets</strong>
+                <span>Named motion states for calmer comparisons between builds.</span>
+              </div>
+              <input type="checkbox" disabled>
+            </label>
+          </div>
+        </div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<script>
+const W = 920, H = 920, CX = W / 2, CY = H / 2;
+const SHELLS = 5, RINGS = 7, TPR = 16;
+const TILE_COUNT = SHELLS * RINGS * TPR;
+const SHELL_R = (s) => 68 + s * 70;
+const TILT = (s) => 0.28 + s * 0.03;
+const SHELL_HUES = [26, 62, 142, 206, 312];
+
+const GALLERY_ENTRIES = [
+  { id: "artifact-field-study-0001", title: "Field Study 0001", href: "field.gallery.html#artifact-field-study-0001", hue: 148, tone: "pale orbital residue" },
+  { id: "artifact-drift-study", title: "Field Plate / Drift Study", href: "field.gallery.html#artifact-drift-study", hue: 216, tone: "warmer drift plate" },
+  { id: "artifact-quiet-plate", title: "Quiet Plate / Shell Resonance", href: "field.gallery.html#artifact-quiet-plate", hue: 42, tone: "shell-band specimen" },
+  { id: "artifact-silt-memory", title: "Silt Memory / Leaf Index", href: "field.gallery.html#artifact-silt-memory", hue: 8, tone: "sediment archive" }
+];
+
+const canvas = document.getElementById("main");
+const ctx = canvas.getContext("2d");
+const graph = document.getElementById("graph");
+const gctx = graph.getContext("2d");
+
+const state = {
+  running: true,
+  cone: 0,
+  frame: 0,
+  tiles: [],
+  hoveredTile: null,
+  selectedTile: null,
+  projected: [],
+  magHistory: [],
+};
+
+const params = {
+  temp: 1.95,
+  damping: 0.926,
+  rotationSpeed: 0.0048,
+  pressureGain: 1.05,
+  shellCoupling: 0.72,
+  flipAttempts: 18,
+};
+
+const flags = {
+  galleryPointers: true,
+  hoverInspect: true,
+  shellCoupling: true,
+  autoRotate: true,
+  quietPalette: true,
+};
+
+function getIndex(s, r, i) {
+  if (s < 0 || s >= SHELLS) return null;
+  const rr = (r + RINGS) % RINGS;
+  const ii = (i + TPR) % TPR;
+  return s * RINGS * TPR + rr * TPR + ii;
+}
+
+function getTile(s, r, i) {
+  const idx = getIndex(s, r, i);
+  return idx === null ? null : state.tiles[idx];
+}
+
+function randomArtifact() {
+  return GALLERY_ENTRIES[Math.floor(Math.random() * GALLERY_ENTRIES.length)];
+}
+
+function makeTile(s, r, i) {
+  const artifact = randomArtifact();
+  return {
+    s, r, i,
+    spin: Math.random() > 0.5 ? 1 : -1,
+    vLon: (Math.random() - 0.5) * 0.014,
+    vLat: (Math.random() - 0.5) * 0.010,
+    dLon: 0,
+    dLat: 0,
+    pressure: 0,
+    energy: 0,
+    pointerAngle: Math.random() * Math.PI * 2,
+    artifactId: artifact.id,
+  };
+}
+
+function initTiles() {
+  state.tiles = [];
+  for (let s = 0; s < SHELLS; s++) {
+    for (let r = 0; r < RINGS; r++) {
+      for (let i = 0; i < TPR; i++) {
+        state.tiles.push(makeTile(s, r, i));
+      }
+    }
+  }
+  state.hoveredTile = null;
+  state.selectedTile = null;
+  state.magHistory = [];
+}
+
+function artifactFor(tile) {
+  return GALLERY_ENTRIES.find((entry) => entry.id === tile.artifactId) || GALLERY_ENTRIES[0];
+}
+
+function project(tile) {
+  const sR = SHELL_R(tile.s);
+  const tilt = TILT(tile.s);
+  const ringAngle = (tile.r / RINGS) * Math.PI + tile.dLat;
+  const lonAngle = (tile.i / TPR) * Math.PI * 2 + tile.dLon + state.cone * (1 + tile.s * 0.1);
+
+  const ringY = Math.cos(ringAngle);
+  const ringScale = Math.sin(ringAngle);
+  const projY = CY + ringY * sR * tilt * 2.4;
+  const projR = sR * ringScale;
+
+  return {
+    x: CX + Math.cos(lonAngle) * projR,
+    y: projY + Math.sin(lonAngle) * projR * tilt,
+    depth: ringY,
+    scale: ringScale,
+    angle: lonAngle,
+  };
+}
+
+function metropolisStep() {
+  for (let k = 0; k < params.flipAttempts; k++) {
+    const tile = state.tiles[(Math.random() * state.tiles.length) | 0];
+    const neighbors = [
+      { tile: getTile(tile.s, tile.r, tile.i - 1), w: 1.0 },
+      { tile: getTile(tile.s, tile.r, tile.i + 1), w: 1.0 },
+      { tile: getTile(tile.s, tile.r - 1, tile.i), w: 0.9 },
+      { tile: getTile(tile.s, tile.r + 1, tile.i), w: 0.9 },
+    ];
+
+    if (flags.shellCoupling) {
+      neighbors.push({ tile: getTile(tile.s - 1, tile.r, tile.i), w: params.shellCoupling });
+      neighbors.push({ tile: getTile(tile.s + 1, tile.r, tile.i), w: params.shellCoupling });
+    }
+
+    let localField = 0;
+    for (const entry of neighbors) {
+      if (entry.tile) localField += entry.tile.spin * entry.w;
+    }
+
+    const dE = 2 * tile.spin * localField;
+    tile.energy = dE;
+    if (dE < 0 || Math.random() < Math.exp(-dE / Math.max(params.temp, 0.001))) {
+      tile.spin *= -1;
+    }
+  }
+}
+
+function motionStep() {
+  let mag = 0;
+  let totalPressure = 0;
+
+  for (const tile of state.tiles) {
+    const left = getTile(tile.s, tile.r, tile.i - 1) || tile;
+    const right = getTile(tile.s, tile.r, tile.i + 1) || tile;
+    const up = getTile(tile.s, tile.r + 1, tile.i) || tile;
+    const down = getTile(tile.s, tile.r - 1, tile.i) || tile;
+    const inner = getTile(tile.s - 1, tile.r, tile.i) || tile;
+    const outer = getTile(tile.s + 1, tile.r, tile.i) || tile;
+
+    const lonGrad = (right.spin - left.spin) * 0.0038;
+    const latGrad = (up.spin - down.spin) * 0.0030;
+    const shellGrad = flags.shellCoupling ? (outer.spin - inner.spin) * 0.0028 * params.shellCoupling : 0;
+
+    tile.pressure = Math.abs(lonGrad) + Math.abs(latGrad) + Math.abs(shellGrad);
+
+    tile.vLon = (tile.vLon + (lonGrad + shellGrad) * params.pressureGain) * params.damping;
+    tile.vLat = (tile.vLat + latGrad * params.pressureGain) * params.damping;
+
+    tile.vLon = Math.max(-0.035, Math.min(0.035, tile.vLon));
+    tile.vLat = Math.max(-0.028, Math.min(0.028, tile.vLat));
+
+    tile.dLon = (tile.dLon + tile.vLon + Math.PI * 2) % (Math.PI * 2);
+    tile.dLat = Math.max(-0.34, Math.min(0.34, tile.dLat + tile.vLat));
+
+    mag += tile.spin;
+    totalPressure += tile.pressure;
+  }
+
+  const magnetization = mag / TILE_COUNT;
+  const averagePressure = totalPressure / TILE_COUNT;
+  state.magHistory.push(magnetization);
+  if (state.magHistory.length > 140) state.magHistory.shift();
+
+  return { magnetization, averagePressure };
+}
+
+function drawBackground() {
+  const bg = ctx.createRadialGradient(CX, CY, 0, CX, CY, W * 0.58);
+  bg.addColorStop(0, "#fffdf8");
+  bg.addColorStop(1, "#efe4d0");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = "rgba(29, 43, 45, 0.06)";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(34, 34, W - 68, H - 68);
+}
+
+function draw() {
+  drawBackground();
+
+  for (let s = SHELLS - 1; s >= 0; s--) {
+    const sR = SHELL_R(s);
+    const tilt = TILT(s);
+    ctx.beginPath();
+    ctx.ellipse(CX, CY, sR, sR * tilt * 2.4, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = `hsla(${SHELL_HUES[s]}, 18%, 38%, 0.14)`;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  state.projected = state.tiles.map((tile) => ({ tile, ...project(tile) }));
+  state.projected.sort((a, b) => a.depth - b.depth);
+
+  const highlightedArtifact = state.selectedTile ? state.selectedTile.artifactId : null;
+
+  for (const entry of state.projected) {
+    const { tile, x, y, scale, angle } = entry;
+    const artifact = artifactFor(tile);
+    const hue = flags.galleryPointers ? artifact.hue : SHELL_HUES[tile.s];
+    const pressureLift = tile.pressure * 300;
+    const size = 4 + scale * 7;
+    const fillLight = tile.spin === 1 ? (flags.quietPalette ? 30 : 25) : (flags.quietPalette ? 74 : 82);
+    const fillSat = flags.quietPalette ? 24 + pressureLift : 38 + pressureLift;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle * 0.22 + tile.dLon * 0.16);
+
+    ctx.beginPath();
+    ctx.roundRect(-size * 0.48, -size * 0.64, size * 0.96, size * 1.28, 2.8);
+    ctx.fillStyle = `hsla(${hue}, ${Math.min(fillSat, 80)}%, ${fillLight}%, ${tile.spin === 1 ? 0.82 : 0.62})`;
+    ctx.fill();
+    ctx.strokeStyle = `hsla(${hue}, 32%, ${tile.spin === 1 ? 20 : 48}%, 0.28)`;
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+
+    if (flags.galleryPointers) {
+      const pointerHue = artifact.hue;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(tile.pointerAngle) * size * 0.7, Math.sin(tile.pointerAngle) * size * 0.7);
+      ctx.strokeStyle = `hsla(${pointerHue}, 50%, 42%, 0.34)`;
+      ctx.lineWidth = 0.85;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(Math.cos(tile.pointerAngle) * size * 0.78, Math.sin(tile.pointerAngle) * size * 0.78, 1.5, 0, Math.PI * 2);
+      ctx.fillStyle = `hsla(${pointerHue}, 58%, 42%, 0.55)`;
+      ctx.fill();
+    }
+
+    if (state.hoveredTile === tile) {
+      ctx.beginPath();
+      ctx.roundRect(-size * 0.66, -size * 0.82, size * 1.32, size * 1.64, 3.4);
+      ctx.strokeStyle = "rgba(68,106,139,0.75)";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+
+    if (state.selectedTile === tile) {
+      ctx.beginPath();
+      ctx.roundRect(-size * 0.78, -size * 0.94, size * 1.56, size * 1.88, 4.2);
+      ctx.strokeStyle = "rgba(145,99,74,0.82)";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    } else if (highlightedArtifact && tile.artifactId === highlightedArtifact) {
+      ctx.beginPath();
+      ctx.roundRect(-size * 0.62, -size * 0.78, size * 1.24, size * 1.56, 3.2);
+      ctx.strokeStyle = "rgba(184,143,80,0.28)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  ctx.fillStyle = "rgba(29,43,45,0.25)";
+  ctx.font = "12px Consolas, monospace";
+  ctx.fillText("A.beta.1 / gallery tiles", 26, 28);
+}
+
+function drawGraph() {
+  gctx.clearRect(0, 0, graph.width, graph.height);
+  gctx.fillStyle = "rgba(255,255,255,0.78)";
+  gctx.fillRect(0, 0, graph.width, graph.height);
+  gctx.strokeStyle = "rgba(29, 43, 45, 0.10)";
+  gctx.strokeRect(0.5, 0.5, graph.width - 1, graph.height - 1);
+
+  if (state.magHistory.length < 2) return;
+
+  gctx.beginPath();
+  gctx.moveTo(18, graph.height / 2);
+  gctx.lineTo(graph.width - 14, graph.height / 2);
+  gctx.strokeStyle = "rgba(29,43,45,0.12)";
+  gctx.stroke();
+
+  gctx.beginPath();
+  const xStep = (graph.width - 30) / (state.magHistory.length - 1);
+  for (let i = 0; i < state.magHistory.length; i++) {
+    const x = 15 + i * xStep;
+    const y = graph.height - 14 - ((state.magHistory[i] + 1) / 2) * (graph.height - 28);
+    if (i === 0) gctx.moveTo(x, y);
+    else gctx.lineTo(x, y);
+  }
+  gctx.strokeStyle = "rgba(68,106,139,0.84)";
+  gctx.lineWidth = 2;
+  gctx.stroke();
+}
+
+function sharedArtifactCount(tile) {
+  if (!tile) return 0;
+  return state.tiles.filter((entry) => entry.artifactId === tile.artifactId).length;
+}
+
+function updateInspector(tile) {
+  document.getElementById("tileId").textContent = tile ? `S${tile.s} R${tile.r} I${tile.i}` : "none";
+  document.getElementById("tileSpin").textContent = tile ? (tile.spin === 1 ? "+1" : "-1") : "-";
+  document.getElementById("tilePressure").textContent = tile ? tile.pressure.toFixed(4) : "-";
+  document.getElementById("tileEnergy").textContent = tile ? tile.energy.toFixed(3) : "-";
+  document.getElementById("tileArtifact").textContent = tile ? artifactFor(tile).title : "-";
+  document.getElementById("tileShared").textContent = tile ? String(sharedArtifactCount(tile)) : "-";
+
+  const link = document.getElementById("galleryLink");
+  if (tile) {
+    const artifact = artifactFor(tile);
+    link.href = artifact.href;
+    link.textContent = `Open ${artifact.title}`;
+  } else {
+    link.href = "field.gallery.html";
+    link.textContent = "Open gallery";
+  }
+}
+
+function updateStats(magnetization, averagePressure) {
+  document.getElementById("magValue").textContent = magnetization.toFixed(3);
+  document.getElementById("pressureValue").textContent = averagePressure.toFixed(3);
+  document.getElementById("runningValue").textContent = state.running ? "Yes" : "No";
+  document.getElementById("selectedValue").textContent = state.selectedTile ? "1" : "0";
+  document.getElementById("statusLine").textContent = `status: ${state.running ? "running" : "paused"} / gallery pointers: ${flags.galleryPointers ? "on" : "off"} / hover inspect: ${flags.hoverInspect ? "on" : "off"}`;
+  document.getElementById("selectionLine").textContent = state.selectedTile
+    ? `selection: ${artifactFor(state.selectedTile).title}`
+    : state.hoveredTile
+      ? `hover: ${artifactFor(state.hoveredTile).title}`
+      : "selection: none";
+}
+
+function bindRange(id, formatter) {
+  const input = document.getElementById(id);
+  input.addEventListener("input", () => {
+    params[id] = parseFloat(input.value);
+    document.getElementById(`${id}Out`).textContent = formatter ? formatter(params[id]) : input.value;
+  });
+}
+
+function bindFlag(id, key) {
+  document.getElementById(id).addEventListener("change", (event) => {
+    flags[key] = event.target.checked;
+  });
+}
+
+function pickTile(event) {
+  const rect = canvas.getBoundingClientRect();
+  const x = (event.clientX - rect.left) * (W / rect.width);
+  const y = (event.clientY - rect.top) * (H / rect.height);
+  let best = null;
+  let bestDist = 14;
+
+  for (const entry of state.projected) {
+    const dist = Math.hypot(entry.x - x, entry.y - y);
+    if (dist < bestDist) {
+      best = entry.tile;
+      bestDist = dist;
+    }
+  }
+  return best;
+}
+
+canvas.addEventListener("mousemove", (event) => {
+  if (!flags.hoverInspect) return;
+  state.hoveredTile = pickTile(event);
+  if (!state.selectedTile) updateInspector(state.hoveredTile);
+});
+
+canvas.addEventListener("mouseleave", () => {
+  state.hoveredTile = null;
+  if (!state.selectedTile) updateInspector(null);
+});
+
+canvas.addEventListener("click", (event) => {
+  const picked = pickTile(event);
+  state.selectedTile = picked;
+  updateInspector(picked || state.hoveredTile);
+});
+
+document.getElementById("toggleRun").addEventListener("click", () => {
+  state.running = !state.running;
+  document.getElementById("toggleRun").textContent = state.running ? "Pause" : "Resume";
+});
+
+document.getElementById("stepFrame").addEventListener("click", () => {
+  if (state.running) state.running = false;
+  metropolisStep();
+  const stats = motionStep();
+  if (flags.autoRotate) state.cone += params.rotationSpeed;
+  draw();
+  drawGraph();
+  updateStats(stats.magnetization, stats.averagePressure);
+});
+
+document.getElementById("randomizePointers").addEventListener("click", () => {
+  for (const tile of state.tiles) {
+    tile.artifactId = randomArtifact().id;
+    tile.pointerAngle = Math.random() * Math.PI * 2;
+  }
+  updateInspector(state.selectedTile || state.hoveredTile);
+});
+
+document.getElementById("reseedField").addEventListener("click", () => {
+  initTiles();
+  updateInspector(null);
+});
+
+bindRange("temp", (v) => v.toFixed(2));
+bindRange("damping", (v) => v.toFixed(3));
+bindRange("rotationSpeed", (v) => v.toFixed(4));
+bindRange("pressureGain", (v) => v.toFixed(2));
+bindRange("shellCoupling", (v) => v.toFixed(2));
+bindRange("flipAttempts", (v) => String(Math.round(v)));
+
+bindFlag("flagGalleryPointers", "galleryPointers");
+bindFlag("flagHoverInspect", "hoverInspect");
+bindFlag("flagShellCoupling", "shellCoupling");
+bindFlag("flagAutoRotate", "autoRotate");
+bindFlag("flagQuietPalette", "quietPalette");
+
+function loop() {
+  let stats;
+  if (state.running) {
+    metropolisStep();
+    stats = motionStep();
+    if (flags.autoRotate) state.cone += params.rotationSpeed;
+  } else {
+    stats = {
+      magnetization: state.magHistory.length ? state.magHistory[state.magHistory.length - 1] : 0,
+      averagePressure: state.tiles.reduce((sum, tile) => sum + tile.pressure, 0) / Math.max(1, state.tiles.length),
+    };
+  }
+
+  draw();
+  if (state.frame % 4 === 0) drawGraph();
+  updateStats(stats.magnetization, stats.averagePressure);
+  if (state.selectedTile) updateInspector(state.selectedTile);
+  else updateInspector(state.hoveredTile);
+  state.frame++;
+  requestAnimationFrame(loop);
+}
+
+initTiles();
+updateInspector(null);
+loop();
+</script>
+</body>
+</html>

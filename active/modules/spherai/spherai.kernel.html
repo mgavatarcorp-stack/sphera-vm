@@ -19,6 +19,8 @@
       --state-sighted: #7ae7c7;
       --state-resonant: #b0a6ff;
       --state-hatched: #ffd075;
+      --tether-color: var(--state-blind);
+      --cue-x: 50%;
     }
 
     * {
@@ -57,8 +59,35 @@
       height: 100vh;
     }
 
+    #audioBloom {
+      position: fixed;
+      z-index: 0;
+      left: var(--cue-x);
+      top: 50%;
+      width: min(62vw, 680px);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      pointer-events: none;
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(0.72);
+      background: radial-gradient(circle, color-mix(in srgb, var(--tether-color) 26%, transparent), transparent 67%);
+      border: 1px solid color-mix(in srgb, var(--tether-color) 34%, transparent);
+      filter: blur(2px);
+    }
+
+    #audioBloom.pulse {
+      animation: tether-bloom 620ms cubic-bezier(.16,.72,.22,1);
+    }
+
+    @keyframes tether-bloom {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(0.58); }
+      24% { opacity: 0.78; }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(1.14); }
+    }
+
     #shell {
       position: fixed;
+      z-index: 1;
       inset: 0;
       pointer-events: none;
     }
@@ -69,6 +98,21 @@
       border: 1px solid var(--panel-border);
       backdrop-filter: blur(16px);
       box-shadow: 0 18px 50px rgba(0, 0, 0, 0.28);
+      transition: border-color 180ms ease, box-shadow 180ms ease;
+    }
+
+    body[data-kernel-state="blind"] { --tether-color: var(--state-blind); }
+    body[data-kernel-state="sighted"] { --tether-color: var(--state-sighted); }
+    body[data-kernel-state="resonant"] { --tether-color: var(--state-resonant); }
+    body[data-kernel-state="hatched"] { --tether-color: var(--state-hatched); }
+
+    body[data-audio="on"] #stateCard,
+    body[data-audio="on"] #controls,
+    body[data-audio="on"] #audioDock {
+      border-color: color-mix(in srgb, var(--tether-color) 42%, transparent);
+      box-shadow:
+        0 18px 50px rgba(0, 0, 0, 0.28),
+        0 0 34px color-mix(in srgb, var(--tether-color) 12%, transparent);
     }
 
     #header {
@@ -113,6 +157,45 @@
       font-size: 10px;
       color: var(--muted);
       margin-bottom: 8px;
+    }
+
+    .stateEyebrow {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .tetherStatus {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+      white-space: nowrap;
+    }
+
+    .tetherDot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #657786;
+      box-shadow: 0 0 0 3px rgba(101,119,134,0.12);
+    }
+
+    body[data-audio="on"] .tetherStatus {
+      color: var(--tether-color);
+    }
+
+    body[data-audio="on"] .tetherDot {
+      background: var(--tether-color);
+      box-shadow: 0 0 14px color-mix(in srgb, var(--tether-color) 72%, transparent);
+      animation: tether-breathe 1.9s ease-in-out infinite;
+    }
+
+    @keyframes tether-breathe {
+      0%, 100% { transform: scale(0.82); opacity: 0.62; }
+      50% { transform: scale(1.18); opacity: 1; }
     }
 
     .stateRow {
@@ -194,6 +277,19 @@
       background: rgba(255,255,255,0.10);
     }
 
+    button[aria-pressed="true"] {
+      border-color: color-mix(in srgb, var(--tether-color) 60%, transparent);
+      background: color-mix(in srgb, var(--tether-color) 16%, rgba(255,255,255,0.06));
+      box-shadow: inset 0 0 16px color-mix(in srgb, var(--tether-color) 8%, transparent);
+    }
+
+    button:focus-visible,
+    select:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--tether-color);
+      outline-offset: 3px;
+    }
+
     .pill {
       display: inline-flex;
       align-items: center;
@@ -211,6 +307,244 @@
       width: 120px;
       background: transparent;
       border: 0;
+    }
+
+    .audioCal {
+      color: var(--text);
+      border-color: color-mix(in srgb, var(--tether-color) 24%, transparent);
+    }
+
+    .audioCal output {
+      min-width: 3ch;
+      color: var(--tether-color);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .audioCal input[type="range"] {
+      width: 96px;
+    }
+
+    #audioDock {
+      position: fixed;
+      z-index: 4;
+      top: 18px;
+      left: 50%;
+      width: 440px;
+      padding: 13px 14px 12px;
+      border-radius: 24px;
+      transform: translateX(-50%);
+      overflow: hidden;
+    }
+
+    #audioDock::before {
+      content: "";
+      position: absolute;
+      inset: -80% 52% 35% -8%;
+      pointer-events: none;
+      background: radial-gradient(circle, color-mix(in srgb, var(--tether-color) 23%, transparent), transparent 68%);
+      transition: opacity 180ms ease;
+      opacity: 0.42;
+    }
+
+    body[data-audio="on"] #audioDock::before {
+      opacity: 1;
+      animation: sound-dock-breathe 2.2s ease-in-out infinite;
+    }
+
+    @keyframes sound-dock-breathe {
+      0%, 100% { transform: scale(0.92); }
+      50% { transform: scale(1.08); }
+    }
+
+    .audioDockHead,
+    .audioActions,
+    .audioVolume {
+      position: relative;
+      z-index: 1;
+    }
+
+    .audioDockHead {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .soundGlyph {
+      display: grid;
+      place-items: center;
+      width: 38px;
+      height: 38px;
+      flex: 0 0 auto;
+      border: 1px solid color-mix(in srgb, var(--tether-color) 34%, transparent);
+      border-radius: 14px;
+      background: color-mix(in srgb, var(--tether-color) 10%, rgba(255,255,255,0.04));
+      color: var(--tether-color);
+      font-family: system-ui, sans-serif;
+      font-size: 20px;
+      transition: transform 180ms ease, box-shadow 180ms ease;
+    }
+
+    body[data-audio="on"] .soundGlyph {
+      transform: rotate(-5deg) scale(1.05);
+      box-shadow: 0 0 22px color-mix(in srgb, var(--tether-color) 28%, transparent);
+    }
+
+    .audioDockTitle {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .audioDockTitle .eyebrow {
+      margin-bottom: 2px;
+    }
+
+    .audioDockTitle strong {
+      display: block;
+      overflow: hidden;
+      font-size: 17px;
+      font-weight: 600;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .audioStatus {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex: 0 0 auto;
+      padding: 6px 9px;
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 999px;
+      background: rgba(255,255,255,0.04);
+      color: var(--muted);
+      font-family: system-ui, sans-serif;
+      font-size: 10px;
+      font-weight: 750;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .audioStatus::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #657786;
+    }
+
+    body[data-audio="on"] .audioStatus {
+      border-color: color-mix(in srgb, var(--tether-color) 38%, transparent);
+      color: var(--tether-color);
+    }
+
+    body[data-audio="on"] .audioStatus::before {
+      background: var(--tether-color);
+      box-shadow: 0 0 12px var(--tether-color);
+    }
+
+    .audioActions {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 8px;
+    }
+
+    .audioActions button {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      min-width: 0;
+      padding: 10px 11px;
+      text-align: left;
+    }
+
+    .audioActions button > span:first-child {
+      font-family: system-ui, sans-serif;
+      font-size: 17px;
+      line-height: 1;
+    }
+
+    .audioActions button > span:nth-child(2) {
+      overflow: hidden;
+      padding: 0 7px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .audioActions kbd {
+      display: grid;
+      place-items: center;
+      min-width: 22px;
+      height: 22px;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 7px;
+      background: rgba(0,0,0,0.18);
+      color: var(--muted);
+      font: 700 10px/1 system-ui, sans-serif;
+      box-shadow: inset 0 -1px 0 rgba(255,255,255,0.08);
+    }
+
+    .primaryAudioButton[aria-pressed="true"] {
+      color: #06130f;
+      background: var(--tether-color);
+      border-color: color-mix(in srgb, var(--tether-color) 82%, white);
+      box-shadow: 0 0 24px color-mix(in srgb, var(--tether-color) 26%, transparent);
+    }
+
+    .primaryAudioButton[aria-pressed="true"] kbd {
+      color: #06130f;
+      border-color: rgba(6,19,15,0.22);
+      background: rgba(255,255,255,0.24);
+    }
+
+    .audioVolume {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 9px;
+      margin-top: 9px;
+      color: var(--muted);
+      font-family: system-ui, sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .audioVolume input[type="range"] {
+      width: 100%;
+      height: 6px;
+      padding: 0;
+      border: 0;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--tether-color), rgba(255,255,255,0.10));
+      cursor: pointer;
+    }
+
+    .audioVolume input[type="range"]::-webkit-slider-thumb {
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border: 3px solid var(--tether-color);
+      border-radius: 50%;
+      background: #f5fbff;
+      box-shadow: 0 0 12px color-mix(in srgb, var(--tether-color) 38%, transparent);
+    }
+
+    .audioVolume input[type="range"]::-moz-range-thumb {
+      width: 11px;
+      height: 11px;
+      border: 3px solid var(--tether-color);
+      border-radius: 50%;
+      background: #f5fbff;
+      box-shadow: 0 0 12px color-mix(in srgb, var(--tether-color) 38%, transparent);
+    }
+
+    .audioVolume output {
+      min-width: 4ch;
+      color: var(--tether-color);
+      text-align: right;
+      font-variant-numeric: tabular-nums;
     }
 
     #ledger {
@@ -253,10 +587,9 @@
     }
 
     #legend {
-      position: fixed;
-      top: 210px;
-      right: 18px;
-      width: min(300px, calc(100vw - 36px));
+      position: static;
+      grid-column: 1;
+      width: auto;
       padding: 14px 16px;
       border-radius: 24px;
     }
@@ -266,6 +599,7 @@
       padding: 0;
       list-style: none;
       display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
       color: var(--muted);
       font-size: 13px;
@@ -279,38 +613,516 @@
       margin-right: 6px;
     }
 
-    @media (max-width: 980px) {
-      #header,
-      #dock {
-        grid-template-columns: 1fr;
+    @media (max-width: 1320px) and (min-width: 981px) {
+      #audioDock {
+        top: 190px;
+        right: 18px;
+        left: auto;
+        width: 320px;
+        transform: none;
       }
 
-      #legend {
+      .audioActions {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 980px) {
+      html,
+      body {
+        min-height: 100%;
+        overflow: auto;
+      }
+
+      canvas {
         position: fixed;
-        top: auto;
-        right: 18px;
-        bottom: 240px;
+        inset: 0;
+      }
+
+      #shell {
+        position: relative;
+        inset: auto;
+        min-height: 100svh;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 12px;
+      }
+
+      #header,
+      #dock {
+        position: static;
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+
+      #header { order: 1; }
+      #audioDock {
+        position: static;
+        order: 2;
+        width: auto;
+        transform: none;
+      }
+      #dock { order: 3; }
+
+      #legend {
+        position: static;
+        order: 3;
+        width: auto;
+      }
+
+      #metrics {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 620px) {
+      #intro p {
+        font-size: 13px;
+      }
+
+      #metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .pill input[type="range"] {
+        width: 92px;
+      }
+
+      .audioActions {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* 2026 app-frame refresh: panels frame the field instead of covering it. */
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+    }
+
+    body {
+      display: grid;
+      grid-template-columns: minmax(250px, 310px) minmax(340px, 1fr) minmax(250px, 310px);
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      gap: 12px;
+      padding: 12px;
+      overflow: hidden;
+      font-family: Inter, ui-rounded, "Segoe UI", system-ui, sans-serif;
+    }
+
+    body::before {
+      z-index: -1;
+    }
+
+    #shell,
+    #header,
+    #dock {
+      display: contents;
+    }
+
+    .panel {
+      min-width: 0;
+      background: linear-gradient(155deg, rgba(10, 26, 38, 0.94), rgba(5, 15, 24, 0.88));
+      border-color: rgba(187, 233, 255, 0.16);
+      backdrop-filter: blur(20px) saturate(1.15);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255,255,255,0.025);
+    }
+
+    canvas {
+      grid-column: 2;
+      grid-row: 2;
+      z-index: 0;
+      width: 100%;
+      height: 100%;
+      min-width: 0;
+      min-height: 0;
+      border: 1px solid rgba(187, 233, 255, 0.16);
+      border-radius: 28px;
+      background:
+        radial-gradient(circle at 50% 38%, rgba(122, 231, 199, 0.055), transparent 44%),
+        rgba(3, 12, 19, 0.46);
+      box-shadow: inset 0 0 80px rgba(0,0,0,0.26), 0 18px 46px rgba(0,0,0,0.20);
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    #audioBloom {
+      position: relative;
+      grid-column: 2;
+      grid-row: 2;
+      z-index: 1;
+      align-self: center;
+      justify-self: center;
+      left: auto;
+      top: auto;
+      width: min(82%, 680px);
+      transform: scale(0.72);
+    }
+
+    @keyframes tether-bloom {
+      0% { opacity: 0; transform: scale(0.58); }
+      24% { opacity: 0.78; }
+      100% { opacity: 0; transform: scale(1.14); }
+    }
+
+    #intro {
+      grid-column: 1 / 3;
+      grid-row: 1;
+      padding: 13px 16px;
+      border-radius: 22px;
+    }
+
+    #intro h1 {
+      margin-bottom: 4px;
+      font-size: clamp(21px, 2vw, 32px);
+      letter-spacing: -0.02em;
+    }
+
+    #intro p {
+      max-width: 920px;
+      font-size: 13px;
+      line-height: 1.35;
+    }
+
+    #stateCard {
+      grid-column: 3;
+      grid-row: 1;
+      padding: 13px 15px;
+      border-radius: 22px;
+    }
+
+    .stateName {
+      font-size: 24px;
+    }
+
+    #stateSummary {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    #controls,
+    #ledger {
+      grid-row: 2;
+      align-self: stretch;
+      min-height: 0;
+      padding: 16px;
+      overflow: auto;
+      border-radius: 26px;
+      scrollbar-color: rgba(122,231,199,0.30) transparent;
+      scrollbar-width: thin;
+    }
+
+    #controls { grid-column: 1; }
+    #ledger { grid-column: 3; }
+
+    #controls::-webkit-scrollbar,
+    #ledger::-webkit-scrollbar {
+      width: 7px;
+    }
+
+    #controls::-webkit-scrollbar-thumb,
+    #ledger::-webkit-scrollbar-thumb {
+      border-radius: 999px;
+      background: rgba(122,231,199,0.24);
+    }
+
+    .panelHeading {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .panelHeading .eyebrow {
+      margin-bottom: 3px;
+    }
+
+    .panelHeading h2 {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 22px;
+      font-weight: 500;
+    }
+
+    .panelTag {
+      max-width: 92px;
+      padding: 6px 8px;
+      border: 1px solid rgba(122,231,199,0.17);
+      border-radius: 10px;
+      color: var(--accent);
+      font-size: 9px;
+      font-weight: 750;
+      letter-spacing: 0.08em;
+      line-height: 1.25;
+      text-align: center;
+      text-transform: uppercase;
+    }
+
+    .controlGroup,
+    .sliderControl {
+      display: grid;
+      gap: 7px;
+    }
+
+    .controlGroup > span,
+    .sliderLabel {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 750;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .controlGroup select {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.07);
+    }
+
+    .buttonGrid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 14px 0 16px;
+    }
+
+    .buttonGrid button {
+      min-height: 52px;
+      padding: 9px 10px;
+      border-radius: 15px;
+      line-height: 1.2;
+      text-align: left;
+    }
+
+    .buttonGrid button:first-child {
+      grid-column: 1 / -1;
+      border-color: rgba(255,208,117,0.24);
+      background: linear-gradient(135deg, rgba(255,208,117,0.15), rgba(255,159,127,0.08));
+    }
+
+    .buttonGrid button[aria-pressed="true"] {
+      color: #06130f;
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .sliderStack {
+      display: grid;
+      gap: 14px;
+      padding: 14px;
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 18px;
+      background: rgba(255,255,255,0.025);
+    }
+
+    .sliderLabel output {
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sliderControl input[type="range"] {
+      width: 100%;
+      height: 6px;
+      padding: 0;
+      border: 0;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(122,231,199,0.68), rgba(255,255,255,0.10));
+      cursor: pointer;
+    }
+
+    .sliderControl input[type="range"]::-webkit-slider-thumb {
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border: 3px solid var(--accent);
+      border-radius: 50%;
+      background: #f5fbff;
+      box-shadow: 0 0 10px rgba(122,231,199,0.28);
+    }
+
+    #audioDock {
+      position: relative;
+      grid-column: 2;
+      grid-row: 3;
+      z-index: 2;
+      top: auto;
+      left: auto;
+      width: auto;
+      padding: 12px 14px;
+      border-radius: 22px;
+      transform: none;
+    }
+
+    .audioDockHead {
+      margin-bottom: 8px;
+    }
+
+    .audioDockTitle strong {
+      font-size: 15px;
+    }
+
+    .audioActions {
+      grid-template-columns: 1.25fr 1fr;
+    }
+
+    .audioVolume {
+      margin-top: 8px;
+    }
+
+    #ledger .panelHeading {
+      margin-bottom: 10px;
+    }
+
+    #metrics {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 0;
+    }
+
+    .metric {
+      padding: 10px;
+      border-radius: 15px;
+    }
+
+    .metricValue {
+      margin-top: 3px;
+      font-size: 18px;
+    }
+
+    #whisper {
+      padding: 12px;
+      border-left: 2px solid var(--tether-color);
+      border-radius: 0 12px 12px 0;
+      background: color-mix(in srgb, var(--tether-color) 6%, transparent);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 13px;
+    }
+
+    #legend {
+      grid-column: 1;
+      grid-row: 3;
+      align-self: stretch;
+      padding: 12px 14px;
+      border-radius: 22px;
+    }
+
+    #legend ul {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 5px 8px;
+      margin-top: 6px;
+      font-size: 10px;
+    }
+
+    #legend code {
+      display: inline-grid;
+      place-items: center;
+      min-width: 23px;
+      margin-right: 3px;
+      padding: 2px 5px;
+    }
+
+    @media (max-width: 980px) {
+      html,
+      body {
+        height: auto;
+        min-height: 100%;
+      }
+
+      body {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto auto auto minmax(420px, 68svh) auto auto auto;
+        gap: 10px;
+        padding: 10px;
+        overflow: auto;
+      }
+
+      #shell,
+      #header,
+      #dock {
+        display: contents;
+      }
+
+      #intro { grid-column: 1; grid-row: 1; }
+      #stateCard { grid-column: 1; grid-row: 2; }
+      #audioDock { position: relative; grid-column: 1; grid-row: 3; width: auto; }
+      canvas { position: relative; grid-column: 1; grid-row: 4; inset: auto; }
+      #audioBloom { grid-column: 1; grid-row: 4; }
+      #controls { grid-column: 1; grid-row: 5; overflow: visible; }
+      #ledger { grid-column: 1; grid-row: 6; overflow: visible; }
+      #legend { grid-column: 1; grid-row: 7; }
+
+      .audioActions {
+        grid-template-columns: 1.25fr 1fr;
+      }
+
+      #metrics {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 620px) {
+      body {
+        grid-template-rows: auto auto auto minmax(360px, 62svh) auto auto auto;
+        gap: 8px;
+        padding: 8px;
+      }
+
+      #intro h1 {
+        font-size: 21px;
+      }
+
+      #intro p {
+        font-size: 12px;
+      }
+
+      .buttonGrid,
+      #metrics,
+      #legend ul {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .audioActions {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
       }
     }
   </style>
 </head>
 <body>
-  <canvas id="field"></canvas>
+  <canvas id="field" tabindex="0" aria-label="Interactive Spherai field. Click or tap to place the selected operator."></canvas>
+  <div id="audioBloom" aria-hidden="true"></div>
 
   <div id="shell">
     <section id="header">
       <div id="intro" class="panel">
         <div class="eyebrow">Spherai Interface</div>
-        <h1>Kernel, state engine, field body</h1>
+        <h1>Shape the field. Wake the weird little world.</h1>
         <p>
-          This surface is not the goose game. It is the inner organism: a living
-          simulation layer where state, resonance, vector fields, and memory breathe together.
-          Goose motifs can visit, but they are no longer the whole frame.
+          Pick an operator, then click anywhere in the open field. State, resonance,
+          critters, and sound all respond—without the controls sitting on top of the action.
         </p>
       </div>
 
       <div id="stateCard" class="panel">
-        <div class="eyebrow">Living State</div>
+        <div class="eyebrow stateEyebrow">
+          <span>Living State</span>
+          <span class="tetherStatus" id="tetherStatus"><span class="tetherDot"></span><span id="tetherLabel">tether quiet</span></span>
+        </div>
         <div class="stateRow">
           <div class="stateName" id="stateName">blind</div>
           <div class="statePulse" id="breathReadout">breath 0.00</div>
@@ -318,24 +1130,56 @@
         <div id="stateSummary">The kernel is gathering coherence from motion and reference.</div>
         <div id="progressBar"><div id="progressFill"></div></div>
       </div>
+      <aside id="legend" class="panel">
+        <div class="eyebrow">Operators</div>
+        <ul>
+          <li><code>1</code> singularity attract</li>
+          <li><code>2</code> singularity repulse</li>
+          <li><code>3</code> vortex clockwise</li>
+          <li><code>4</code> vortex counterclockwise</li>
+          <li><code>5</code> shear x</li>
+          <li><code>6</code> pulse</li>
+          <li><code>A</code> wake / quiet audio</li>
+          <li><code>M</code> wake / mute frogs</li>
+        </ul>
+      </aside>
     </section>
 
-    <aside id="legend" class="panel">
-      <div class="eyebrow">Operators</div>
-      <ul>
-        <li><code>1</code> singularity attract</li>
-        <li><code>2</code> singularity repulse</li>
-        <li><code>3</code> vortex clockwise</li>
-        <li><code>4</code> vortex counterclockwise</li>
-        <li><code>5</code> shear x</li>
-        <li><code>6</code> pulse</li>
-      </ul>
+    <aside id="audioDock" class="panel" aria-label="Sound controls">
+      <div class="audioDockHead">
+        <span class="soundGlyph" id="soundGlyph" aria-hidden="true">♪</span>
+        <div class="audioDockTitle">
+          <div class="eyebrow">Sound Tether</div>
+          <strong id="audioDockTitle">Give the field a voice</strong>
+        </div>
+        <span class="audioStatus" id="audioDockStatus" aria-live="polite">Sound off</span>
+      </div>
+      <div class="audioActions">
+        <button id="toggleAudio" class="primaryAudioButton" type="button" aria-pressed="false">
+          <span aria-hidden="true">◖</span><span id="audioButtonLabel">Turn sound on</span><kbd>A</kbd>
+        </button>
+        <button id="toggleCroaks" type="button" aria-pressed="false">
+          <span aria-hidden="true">🐸</span><span id="croakButtonLabel">Frogs quiet</span><kbd>M</kbd>
+        </button>
+      </div>
+      <label class="audioVolume" for="masterVolume">
+        <span>Output</span>
+        <input id="masterVolume" aria-label="Master audio volume" type="range" min="0" max="35" value="18" />
+        <output id="volumeValue" for="masterVolume">18%</output>
+      </label>
     </aside>
 
     <section id="dock">
       <div id="controls" class="panel">
-        <div class="eyebrow">Field Weaving</div>
-        <div class="cluster">
+        <div class="panelHeading">
+          <div>
+            <div class="eyebrow">Field Weaving</div>
+            <h2>Shape the flow</h2>
+          </div>
+          <span class="panelTag">click field to place</span>
+        </div>
+        <label class="controlGroup" for="mode">
+          <span>Operator</span>
           <select id="mode">
             <option value="singularity_attract">Singularity · Attract</option>
             <option value="singularity_repulse">Singularity · Repulse</option>
@@ -344,21 +1188,36 @@
             <option value="shear_x">Shear · X</option>
             <option value="pulse">Pulse</option>
           </select>
-          <button id="seedGoose">Seed Goose Trace</button>
-          <button id="clearOps">Clear Operators</button>
-          <button id="resetParticles">Reset Particles</button>
-          <button id="toggleVectors">Toggle Vectors</button>
-          <button id="toggleCroaks">Wake Frogs</button>
+        </label>
+        <div class="buttonGrid">
+          <button id="seedGoose" type="button">🪿 Seed a goose trace</button>
+          <button id="toggleVectors" type="button" aria-pressed="false">✦ Show vectors</button>
+          <button id="resetParticles" type="button">↺ Reset particles</button>
+          <button id="clearOps" type="button">⌫ Clear operators</button>
         </div>
-        <div class="cluster">
-          <span class="pill">Strength <input id="strength" type="range" min="40" max="2400" value="650" /></span>
-          <span class="pill">Radius <input id="radius" type="range" min="20" max="260" value="90" /></span>
-          <span class="pill">Breath <input id="breath" type="range" min="1" max="100" value="38" /></span>
+        <div class="sliderStack">
+          <label class="sliderControl" for="strength">
+            <span class="sliderLabel"><span>Strength</span><output id="strengthValue" for="strength">650</output></span>
+            <input id="strength" type="range" min="40" max="2400" value="650" />
+          </label>
+          <label class="sliderControl" for="radius">
+            <span class="sliderLabel"><span>Radius</span><output id="radiusValue" for="radius">90</output></span>
+            <input id="radius" type="range" min="20" max="260" value="90" />
+          </label>
+          <label class="sliderControl" for="breath">
+            <span class="sliderLabel"><span>Breath</span><output id="breathValue" for="breath">38</output></span>
+            <input id="breath" type="range" min="1" max="100" value="38" />
+          </label>
         </div>
       </div>
 
       <div id="ledger" class="panel">
-        <div class="eyebrow">Kernel Telemetry</div>
+        <div class="panelHeading">
+          <div>
+            <div class="eyebrow">Kernel Telemetry</div>
+            <h2>What it’s feeling</h2>
+          </div>
+        </div>
         <div id="metrics">
           <div class="metric">
             <div class="metricLabel">Operators</div>
@@ -384,12 +1243,17 @@
             <div class="metricLabel">Chorus</div>
             <div class="metricValue" id="chorusValue">off</div>
           </div>
+          <div class="metric">
+            <div class="metricLabel">Audio</div>
+            <div class="metricValue" id="audioValue">off</div>
+          </div>
         </div>
         <div id="whisper">The kernel is asleep but not inert.</div>
       </div>
     </section>
   </div>
 
+  <script src="./sphera.audio.rig.js"></script>
   <script>
     const canvas = document.getElementById("field");
     const ctx = canvas.getContext("2d");
@@ -404,13 +1268,27 @@
     const resonanceValueEl = document.getElementById("resonanceValue");
     const critterValueEl = document.getElementById("critterValue");
     const chorusValueEl = document.getElementById("chorusValue");
+    const audioValueEl = document.getElementById("audioValue");
     const whisperEl = document.getElementById("whisper");
+    const tetherLabelEl = document.getElementById("tetherLabel");
+    const audioBloomEl = document.getElementById("audioBloom");
 
     const modeEl = document.getElementById("mode");
     const strengthEl = document.getElementById("strength");
     const radiusEl = document.getElementById("radius");
     const breathEl = document.getElementById("breath");
+    const strengthValueEl = document.getElementById("strengthValue");
+    const radiusValueEl = document.getElementById("radiusValue");
+    const breathValueEl = document.getElementById("breathValue");
+    const masterVolumeEl = document.getElementById("masterVolume");
+    const volumeValueEl = document.getElementById("volumeValue");
+    const toggleAudioButton = document.getElementById("toggleAudio");
     const toggleCroaksButton = document.getElementById("toggleCroaks");
+    const toggleVectorsButton = document.getElementById("toggleVectors");
+    const audioButtonLabelEl = document.getElementById("audioButtonLabel");
+    const croakButtonLabelEl = document.getElementById("croakButtonLabel");
+    const audioDockStatusEl = document.getElementById("audioDockStatus");
+    const audioDockTitleEl = document.getElementById("audioDockTitle");
 
     const DPR = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
     const TAU = Math.PI * 2;
@@ -420,9 +1298,22 @@
     let H = 0;
     let showVectors = false;
     let croaksEnabled = false;
-    let audioCtx = null;
-    let masterGain = null;
-    let lastCroakAt = 0;
+    let lastKernelState = "blind";
+    let lastKernelSnapshot = null;
+    const AUDIO_VOLUME_KEY = "sphera.audio.volume";
+    const savedAudioVolume = (() => {
+      try {
+        const rawValue = localStorage.getItem(AUDIO_VOLUME_KEY);
+        if (rawValue === null) return 0.18;
+        const value = Number(rawValue);
+        return Number.isFinite(value) && value >= 0 && value <= 0.35 ? value : 0.18;
+      } catch {
+        return 0.18;
+      }
+    })();
+    masterVolumeEl.value = String(Math.round(savedAudioVolume * 100));
+    volumeValueEl.value = `${Math.round(savedAudioVolume * 100)}%`;
+    const audioRig = new SpheraAudioRig({ masterVolume: savedAudioVolume });
     const particles = [];
     const operators = [];
 
@@ -469,6 +1360,9 @@
             resonance,
             coherence,
             state,
+            operatorCount,
+            avgSpeed,
+            flowEnergy,
             summary: stateSummary(state),
             whisper: whispers[whisperIndex],
           };
@@ -477,12 +1371,11 @@
     })();
 
     function resize() {
-      W = window.innerWidth;
-      H = window.innerHeight;
+      const bounds = canvas.getBoundingClientRect();
+      W = Math.max(1, bounds.width);
+      H = Math.max(1, bounds.height);
       canvas.width = Math.floor(W * DPR);
       canvas.height = Math.floor(H * DPR);
-      canvas.style.width = W + "px";
-      canvas.style.height = H + "px";
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     }
 
@@ -509,64 +1402,62 @@
       }
     }
 
-    function ensureAudio() {
-      if (audioCtx) {
-        if (audioCtx.state === "suspended") {
-          audioCtx.resume();
-        }
-        return true;
-      }
-      const AudioCtor = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtor) {
-        return false;
-      }
-      audioCtx = new AudioCtor();
-      masterGain = audioCtx.createGain();
-      masterGain.gain.value = 0.08;
-      masterGain.connect(audioCtx.destination);
-      return true;
-    }
-
     function updateChorusReadout() {
       chorusValueEl.textContent = croaksEnabled ? "ribbit" : "off";
-      toggleCroaksButton.textContent = croaksEnabled ? "Mute Frogs" : "Wake Frogs";
+      croakButtonLabelEl.textContent = croaksEnabled ? "Frogs singing" : "Frogs quiet";
+      toggleCroaksButton.setAttribute("aria-label", croaksEnabled ? "Mute frog chorus" : "Wake frog chorus");
+      toggleCroaksButton.setAttribute("aria-pressed", String(croaksEnabled));
+      document.body.dataset.croaks = croaksEnabled ? "on" : "off";
+    }
+
+    function updateAudioReadout() {
+      const status = audioRig.status();
+      audioValueEl.textContent = status.supported ? (status.enabled ? status.fieldState : "off") : "n/a";
+      audioButtonLabelEl.textContent = status.enabled ? "Sound is on" : "Turn sound on";
+      toggleAudioButton.setAttribute("aria-label", status.enabled ? "Turn sound off" : "Turn sound on");
+      toggleAudioButton.setAttribute("aria-pressed", String(status.enabled));
+      audioDockStatusEl.textContent = status.supported ? (status.enabled ? "Sound on" : "Sound off") : "Unavailable";
+      audioDockTitleEl.textContent = status.enabled
+        ? (status.operatorCount > 0 ? `Listening to ${status.fieldState}` : "Quiet — place an operator")
+        : "Give the field a voice";
+      toggleAudioButton.disabled = !status.supported;
+      toggleCroaksButton.disabled = !status.supported;
+      document.body.dataset.audio = status.enabled ? "on" : "off";
+      tetherLabelEl.textContent = status.supported
+        ? (status.enabled ? `tether ${status.fieldState}` : "tether quiet")
+        : "audio unavailable";
+    }
+
+    function flashAudioCue(detail) {
+      const pan = Math.max(-1, Math.min(1, Number(detail.pan) || 0));
+      document.documentElement.style.setProperty("--cue-x", `${50 + pan * 28}%`);
+      audioBloomEl.classList.remove("pulse");
+      void audioBloomEl.offsetWidth;
+      audioBloomEl.classList.add("pulse");
+    }
+
+    async function setAudioEnabled(enabled, announce = true) {
+      const active = await audioRig.toggle(enabled);
+      if (active) {
+        if (lastKernelSnapshot) audioRig.updateField(lastKernelSnapshot);
+        audioRig.cue("online", { intensity: 0.58 });
+        if (announce) whisperEl.textContent = "The audio tether is awake. State, position, and transitions now have a body.";
+      } else if (announce) {
+        whisperEl.textContent = audioRig.supported
+          ? "The audio tether is quiet. Silence is intentional."
+          : "This browser does not expose the Web Audio API.";
+      }
+      updateAudioReadout();
+      return active;
     }
 
     function playRibbit(particle, speed, breath) {
-      if (!croaksEnabled || !ensureAudio()) {
-        return;
-      }
-      const nowMs = performance.now();
-      if (nowMs - lastCroakAt < 70) {
-        return;
-      }
-      lastCroakAt = nowMs;
-
-      const now = audioCtx.currentTime;
-      const filter = audioCtx.createBiquadFilter();
-      filter.type = "bandpass";
-      filter.frequency.setValueAtTime(520 + particle.frogHue * 2.4, now);
-      filter.Q.value = 1.8;
-
-      const osc = audioCtx.createOscillator();
-      osc.type = Math.random() > 0.5 ? "triangle" : "sawtooth";
-      const gain = audioCtx.createGain();
-
-      const startFreq = 220 + particle.frogHue * 1.8 + speed * 45;
-      const endFreq = startFreq * (0.56 + breath * 0.08);
-      osc.frequency.setValueAtTime(startFreq, now);
-      osc.frequency.exponentialRampToValueAtTime(Math.max(80, endFreq), now + 0.12);
-
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(0.028 + particle.croakBias * 0.03, now + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
-
-      osc.connect(filter);
-      filter.connect(gain);
-      gain.connect(masterGain);
-
-      osc.start(now);
-      osc.stop(now + 0.2);
+      if (!croaksEnabled) return;
+      audioRig.frog({
+        pan: W ? particle.x / W * 2 - 1 : 0,
+        pitch: 220 + particle.frogHue * 1.8 + speed * 45,
+        intensity: 0.36 + particle.croakBias * 0.46 + breath * 0.12,
+      });
     }
 
     function drawFrog(particle, speed, t) {
@@ -673,6 +1564,8 @@
         addOperator(cx, cy, "pulse", clamp(strength * 0.72, 120, 2400), clamp(radius * 1.2, 28, 260), "mgc");
       }
 
+      audioRig.cue(packet.reason === "seed" ? "spawn" : "checkpoint", { intensity: 0.62 });
+
       window.parent?.postMessage({ type: "spherai:mgc:ack", operators: operators.length }, "*");
     }
 
@@ -683,6 +1576,7 @@
       addOperator(cx + 100, cy - 24, "pulse", 880, 110);
       addOperator(cx + 180, cy - 12, "vortex_ccw", 760, 95);
       addOperator(cx + 235, cy + 20, "shear_x", 540, 90);
+      audioRig.cue("spawn", { pan: -0.18, intensity: 0.72 });
       whisperEl.textContent = "A goose trace has been seeded into the field as a motif, not a prison.";
     }
 
@@ -816,6 +1710,8 @@
     }
 
     function updateStateDisplay(snapshot) {
+      lastKernelSnapshot = snapshot;
+      document.body.dataset.kernelState = snapshot.state;
       stateNameEl.textContent = snapshot.state;
       stateSummaryEl.textContent = snapshot.summary;
       breathReadoutEl.textContent = `breath ${snapshot.breath.toFixed(2)}`;
@@ -829,6 +1725,13 @@
       if (snapshot.state === "resonant") stateNameEl.style.color = "var(--state-resonant)";
       if (snapshot.state === "hatched") stateNameEl.style.color = "var(--state-hatched)";
       critterValueEl.textContent = snapshot.state === "blind" ? "sleepy" : snapshot.state === "sighted" ? "hopping" : snapshot.state === "resonant" ? "chorusing" : "pond god";
+
+      audioRig.updateField(snapshot);
+      if (snapshot.state !== lastKernelState) {
+        audioRig.cue(snapshot.state, { intensity: 0.78 });
+        lastKernelState = snapshot.state;
+        updateAudioReadout();
+      }
     }
 
     function loop(ts) {
@@ -917,35 +1820,85 @@
       requestAnimationFrame(loop);
     }
 
+    const fieldResizeObserver = new ResizeObserver(resize);
+    fieldResizeObserver.observe(canvas);
     window.addEventListener("resize", resize);
     canvas.addEventListener("pointerdown", (event) => {
-      addOperator(event.clientX, event.clientY);
+      const bounds = canvas.getBoundingClientRect();
+      const x = event.clientX - bounds.left;
+      const y = event.clientY - bounds.top;
+      addOperator(x, y);
+      audioRig.operatorCue(modeEl.value, W ? x / W : 0.5, Number(strengthEl.value) / 2400);
     });
 
     document.getElementById("clearOps").onclick = () => {
       operators.length = 0;
+      audioRig.cue("clear", { intensity: 0.56 });
       whisperEl.textContent = "The operator lattice has been cleared.";
     };
 
     document.getElementById("resetParticles").onclick = () => {
       resetParticles();
+      audioRig.cue("reset", { intensity: 0.52 });
       whisperEl.textContent = "The body has shed its prior turbulence.";
     };
 
-    document.getElementById("toggleVectors").onclick = () => {
+    toggleVectorsButton.onclick = () => {
       showVectors = !showVectors;
+      toggleVectorsButton.textContent = showVectors ? "✦ Hide vectors" : "✦ Show vectors";
+      toggleVectorsButton.setAttribute("aria-pressed", String(showVectors));
     };
 
-    toggleCroaksButton.onclick = () => {
+    toggleAudioButton.onclick = async () => {
+      if (audioRig.enabled) {
+        croaksEnabled = false;
+        updateChorusReadout();
+      }
+      await setAudioEnabled(!audioRig.enabled);
+    };
+
+    toggleCroaksButton.onclick = async () => {
       croaksEnabled = !croaksEnabled;
       if (croaksEnabled) {
-        ensureAudio();
+        if (!audioRig.enabled) await setAudioEnabled(true, false);
+        audioRig.cue("checkpoint", { intensity: 0.44 });
         whisperEl.textContent = "The pond has woken. Tiny ribbits gather around the field.";
       } else {
         whisperEl.textContent = "The frogs still hop, but the chorus has gone quiet.";
       }
       updateChorusReadout();
     };
+
+    masterVolumeEl.addEventListener("input", () => {
+      const percent = Number(masterVolumeEl.value);
+      volumeValueEl.value = `${percent}%`;
+      masterVolumeEl.setAttribute("aria-valuetext", `${percent} percent`);
+      audioRig.setVolume(percent / 100);
+    });
+
+    [
+      [strengthEl, strengthValueEl],
+      [radiusEl, radiusValueEl],
+      [breathEl, breathValueEl],
+    ].forEach(([input, output]) => {
+      const syncValue = () => { output.value = input.value; };
+      input.addEventListener("input", syncValue);
+      syncValue();
+    });
+
+    masterVolumeEl.addEventListener("change", () => {
+      try {
+        localStorage.setItem(AUDIO_VOLUME_KEY, String(audioRig.masterVolume));
+      } catch {
+        // Storage may be disabled; live calibration still works.
+      }
+      audioRig.cue("checkpoint", { intensity: 0.22 });
+    });
+
+    document.addEventListener("sphera:audio", (event) => {
+      if (event.detail?.type === "cue") flashAudioCue(event.detail);
+      if (event.detail?.type === "status") updateAudioReadout();
+    });
 
     document.getElementById("seedGoose").onclick = seedGooseTrace;
 
@@ -963,18 +1916,27 @@
       if (event.key === "4") modeEl.value = "vortex_ccw";
       if (event.key === "5") modeEl.value = "shear_x";
       if (event.key === "6") modeEl.value = "pulse";
-      if (event.key.toLowerCase() === "c") operators.length = 0;
-      if (event.key.toLowerCase() === "r") resetParticles();
-      if (event.key.toLowerCase() === "v") showVectors = !showVectors;
+      if (event.key.toLowerCase() === "c") document.getElementById("clearOps").click();
+      if (event.key.toLowerCase() === "r") document.getElementById("resetParticles").click();
+      if (event.key.toLowerCase() === "v") toggleVectorsButton.click();
       if (event.key.toLowerCase() === "g") seedGooseTrace();
+      if (event.key.toLowerCase() === "a") toggleAudioButton.click();
       if (event.key.toLowerCase() === "m") {
         toggleCroaksButton.click();
       }
     });
 
+    window.addEventListener("beforeunload", () => {
+      fieldResizeObserver.disconnect();
+      audioRig.destroy();
+    });
+
     resize();
     resetParticles();
+    document.body.dataset.kernelState = "blind";
+    masterVolumeEl.setAttribute("aria-valuetext", `${masterVolumeEl.value} percent`);
     updateChorusReadout();
+    updateAudioReadout();
     requestAnimationFrame(loop);
   </script>
 </body>

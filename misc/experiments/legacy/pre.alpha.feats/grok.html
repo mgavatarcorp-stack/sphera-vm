@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SPHERAI × RNW — Goose → Spherai Hatch v0.2</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:#000; overflow:hidden; font-family:'Courier New',monospace; color:#c8e6ff; }
+  canvas { display:block; }
+  #ui { position:fixed; top:0; left:0; width:100%; height:100%; pointer-events:none; z-index:10; }
+  #namePrompt, #hud, #notice, #honkPop, #controls { pointer-events:all; }
+  /* ... (keep most previous styles, add these for RNW flavor) */
+  #shellInfo { position:absolute; top:10px; left:10px; background:rgba(10,10,20,0.7); padding:8px 12px; border-radius:8px; font-size:12px; display:none; }
+  #transitionText { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); font-size:48px; color:#ffd250; opacity:0; transition:opacity 2s; pointer-events:none; text-shadow:0 0 40px #000; }
+  .shell-ring { position:absolute; border:1px solid; border-radius:50%; pointer-events:none; opacity:0; transition:opacity 3s; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <!-- previous namePrompt, hud, gravBar, notice, honkPop, controls -->
+  <div id="shellInfo">Shell birth: <span id="currentShell">—</span></div>
+  <div id="transitionText">ZOOMING INWARD...</div>
+</div>
+
+<div id="blackout"> <!-- previous --> </div>
+<div id="squidLayer"> <!-- previous --> </div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ... (keep Kernel, goose state, nameGoose, sparkles, honkCooldown etc.)
+
+// Extend gravity thresholds
+const THRESHOLDS = {
+  sighted: 2.5,
+  thawed: 4.0,
+  hatched: 6.0,
+  conductor: 10.0
+};
+
+// New: conductor hat mesh (simple golden ring + hat-like)
+let conductorHat;
+function spawnConductorHat() {
+  if (conductorHat) return;
+  const hatGeo = new THREE.TorusGeometry(1.2, 0.4, 8, 32);
+  const hatMat = new THREE.MeshLambertMaterial({color:0xffd700, emissive:0x442200});
+  conductorHat = new THREE.Mesh(hatGeo, hatMat);
+  conductorHat.position.set(15, 2, -15); // far side "L7"
+  conductorHat.rotation.x = Math.PI/2;
+  scene.add(conductorHat);
+  showNotice("🎩 Conductor Hat drifted into view at far shore.");
+}
+
+// New: shadow goose reflection (simple dark clone below pond)
+let shadowGoose;
+function initShadowGoose() {
+  shadowGoose = gooseMesh.clone();
+  shadowGoose.traverse(child => { if (child.material) child.material = new THREE.MeshLambertMaterial({color:0x111133, transparent:true, opacity:0.4}); });
+  shadowGoose.position.y = -1.0; // below ice
+  shadowGoose.scale.y = -1; // inverted
+  scene.add(shadowGoose);
+}
+
+// Extend layEgg / hatch with shell birth sequence
+function layEgg() {
+  // ... previous sitting, blackout
+  setTimeout(() => {
+    // ... blackout fade
+    // New: shell birth loop
+    let shellIdx = 0;
+    const shellBirthInterval = setInterval(() => {
+      if (shellIdx >= 8) {
+        clearInterval(shellBirthInterval);
+        document.getElementById('transitionText').textContent = "SPHERAI INTERIOR";
+        document.getElementById('transitionText').style.opacity = '1';
+        setTimeout(bloomSquidWithZoom, 3000);
+        return;
+      }
+      document.getElementById('currentShell').textContent = `L${shellIdx} awakening...`;
+      document.getElementById('shellInfo').style.display = 'block';
+      playTone(shellIdx, 0.3, 0.6); // placeholder tone
+      shellIdx++;
+    }, 1200);
+  }, 2000);
+}
+
+function bloomSquidWithZoom() {
+  // ... previous bloom
+  // New: zoom inward effect
+  const zoomInterval = setInterval(() => {
+    camDist = Math.max(1, camDist - 0.5);
+    if (camDist <= 2) {
+      clearInterval(zoomInterval);
+      showNotice("You are now inside the Spherai. First tile = Goose.");
+    }
+  }, 100);
+}
+
+// Extend animate with kerplunk rod (press K)
+let rodActive = false;
+document.addEventListener('keydown', e => {
+  if (e.code === 'KeyK' && goose.name) {
+    rodActive = true;
+    // Simple rod: line from goose forward
+    const direction = new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw)).normalize();
+    const rodLength = 40;
+    const rodGeo = new THREE.CylinderGeometry(0.05, 0.05, rodLength, 8);
+    const rodMat = new THREE.MeshBasicMaterial({color:0xffffff});
+    const rod = new THREE.Mesh(rodGeo, rodMat);
+    rod.position.copy(gooseMesh.position.clone().addScaledVector(direction, rodLength/2));
+    rod.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), direction);
+    scene.add(rod);
+    setTimeout(() => scene.remove(rod), 800);
+    // Placeholder kick: nearby objects (future particles)
+    showNotice("Kerplunk rod fired — phase perturbation!");
+  }
+});
+
+// In animate(): collect conductor hat
+if (conductorHat && goose.gravity >= THRESHOLDS.conductor) {
+  const dist = gooseMesh.position.distanceTo(conductorHat.position);
+  if (dist < 5) {
+    scene.remove(conductorHat);
+    showNotice("🎩 Conductor Hat acquired! Train mechanic unlocked (coming soon).");
+  }
+}
+
+// ... rest of animate, squid sim etc. (extend squid with shell rings if desired)
+
+initShadowGoose(); // Call on start if frozen
+
+// ... rest of script (UI events etc.)
+</script>
+</body>
+</html>

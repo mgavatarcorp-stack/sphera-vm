@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>🦢 HONK CUBE · 64×246×246 · GOOSE CHAOS 🦢</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      background: #0a0c12;
+      font-family: 'Courier New', 'Fira Code', monospace;
+      padding: 16px;
+      overflow-x: auto;
+    }
+
+    .gold-panel {
+      background: linear-gradient(135deg, #1e1a2f 0%, #0f0e1a 100%);
+      border: 1px solid #f5b642;
+      border-radius: 20px;
+      box-shadow: 0 0 12px rgba(245, 182, 66, 0.4);
+      padding: 12px 16px;
+      margin-bottom: 16px;
+    }
+
+    button {
+      transition: all 0.1s ease;
+      cursor: pointer;
+      font-family: monospace;
+      font-weight: bold;
+    }
+
+    button:active {
+      transform: scale(0.96);
+    }
+
+    .quack-btn {
+      background: #d48b2c;
+      border: none;
+      font-size: 1.2rem;
+      padding: 6px 18px;
+      border-radius: 60px;
+      color: #1f1a2e;
+      box-shadow: 0 0 6px #ffb347;
+    }
+
+    .quack-btn:hover {
+      background: #f0a341;
+      transform: scale(1.02);
+    }
+
+    .goose-btn {
+      background: #b85c1a;
+      border: none;
+      border-radius: 40px;
+      padding: 6px 16px;
+      font-weight: bold;
+      color: gold;
+    }
+
+    .chaos-btn-active {
+      background: #aa2e1e !important;
+      box-shadow: 0 0 12px #ff7744;
+      animation: pulseRed 0.8s infinite;
+    }
+
+    @keyframes pulseRed {
+      0% { box-shadow: 0 0 0 0 #ff7744; }
+      70% { box-shadow: 0 0 0 8px rgba(255, 119, 68, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(255, 119, 68, 0); }
+    }
+
+    .grid-container {
+      overflow-x: auto;
+      border-radius: 12px;
+      background: #0b0d14;
+      padding: 4px;
+    }
+
+    table {
+      border-collapse: collapse;
+      font-family: 'Courier New', monospace;
+    }
+
+    @keyframes wobble {
+      0% { transform: translate(0,0); }
+      25% { transform: translate(2px, -2px); }
+      75% { transform: translate(-2px, 2px); }
+      100% { transform: translate(0,0); }
+    }
+    .shake-grid {
+      animation: wobble 0.06s infinite;
+    }
+
+    .goose-float {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      background: #1e1a2fcc;
+      backdrop-filter: blur(8px);
+      border-radius: 60px;
+      padding: 6px 14px;
+      font-size: 24px;
+      border: 1px solid #ffb347;
+      pointer-events: none;
+      z-index: 999;
+      font-family: monospace;
+      color: #ffcf6e;
+      box-shadow: 0 0 12px #f5b64266;
+    }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.development.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.development.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone/babel.min.js"></script>
+
+<script type="text/babel">
+  // --------------------------------------------------------------
+  //  HONK CUBE — 64 (Z) × 246 (Y) × 246 (X)
+  //  No boring agents, only goose chaos, golden sun vibes, honks.
+  // --------------------------------------------------------------
+  const { useState, useEffect, useRef, useCallback, useMemo } = React;
+
+  // SM7 + density set
+  const SM7 = " .,:;!?'\"-/+=*#@%&_()abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+  const SM7_SET = new Set(SM7);
+  const DENSITY = ["@","#","%","&","*","+","=","-",".",","," "];
+  
+  // Shell elements (Golden Sun style)
+  const SHELL_CHARS = [
+    { char: "@", label: "Fire",  color: "#c0392b" },
+    { char: "#", label: "Magma", color: "#e67e22" },
+    { char: "%", label: "Earth", color: "#7f6000" },
+    { char: "&", label: "Wood",  color: "#27ae60" },
+    { char: "*", label: "Water", color: "#2980b9" },
+    { char: "+", label: "Air",   color: "#85c1e9" },
+    { char: "=", label: "Aether",color: "#9b59b6" },
+    { char: ".", label: "Void",  color: "#2c2c2a" },
+  ];
+
+  const SHEETS = 64;     // Z
+  const ROWS = 246;      // Y
+  const COLS = 246;      // X
+  const VISIBLE_ROWS = 28;
+  const VISIBLE_COLS = 52;
+
+  // ----- DETERMINISTIC SEED (Olympia scalar field) -----
+  function seededScalar(z, y, x, seed = 42) {
+    let val = Math.sin(z * 0.137 + seed) * 173.4 +
+              Math.cos(y * 0.093) * 87.2 +
+              Math.sin(x * 0.071) * 51.7 +
+              Math.sin((z * 19 + y * 31 + x * 73) * 0.007);
+    val = val - Math.floor(val);
+    const idx = Math.floor(val * DENSITY.length);
+    return DENSITY[Math.min(idx, DENSITY.length-1)];
+  }
+
+  // stamp goose ASCII (classic silly goose)
+  function stampGoose(sheet, sr, sc) {
+    const goose = [
+      "    _    ",
+      " .-( )-.  ",
+      " | > < | ",
+      "  \\_o_o_/ ",
+      "    | |  ",
+      "   /   \\ ",
+      "  /     \\ ",
+    ];
+    goose.forEach((row, dr) => {
+      [...row].forEach((ch, dc) => {
+        if (SM7_SET.has(ch) && sr+dr < ROWS && sc+dc < COLS && sr+dr >=0 && sc+dc>=0)
+          sheet[sr+dr][sc+dc] = ch;
+      });
+    });
+    return sheet;
+  }
+
+  // stamp a flock of mini geese (chaos)
+  function stampFlock(sheet, count = 8) {
+    for (let i = 0; i < count; i++) {
+      const r = Math.floor(Math.random() * (ROWS - 10));
+      const c = Math.floor(Math.random() * (COLS - 12));
+      stampGoose(sheet, r, c);
+    }
+  }
+
+  // Ising step (goose inspired chaos)
+  function isingStep(sheet) {
+    const next = sheet.map(r => [...r]);
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const ch = sheet[r][c];
+        const idx = DENSITY.indexOf(ch);
+        if (idx < 0) continue;
+        const neighbors = [
+          sheet[(r-1+ROWS)%ROWS][c], sheet[(r+1)%ROWS][c],
+          sheet[r][(c-1+COLS)%COLS], sheet[r][(c+1)%COLS]
+        ];
+        const nSum = neighbors.reduce((a,n) => {
+          const ni = DENSITY.indexOf(n);
+          return a + (ni >= 0 ? (5 - ni) : 0);
+        }, 0);
+        const spin = idx < 5 ? 1 : -1;
+        const delta = spin * nSum;
+        if (delta < 0 || Math.random() < Math.exp(-delta * 0.25)) {
+          const ni = Math.max(0, Math.min(DENSITY.length-1, idx + (Math.random()<0.6?1:-1)));
+          next[r][c] = DENSITY[ni];
+        }
+      }
+    }
+    // sprinkle goose footprints
+    for (let i=0;i<12;i++) {
+      const rr = Math.floor(Math.random()*ROWS);
+      const cc = Math.floor(Math.random()*COLS);
+      if (Math.random() > 0.7) next[rr][cc] = "🦢";
+      else next[rr][cc] = ["@","#","&","+","*","="][Math.floor(Math.random()*6)];
+    }
+    return next;
+  }
+
+  // build initial cube with seeded field + a giant goose at center sheet 0
+  function makeGooseCube() {
+    const sheets = Array.from({ length: SHEETS }, () =>
+      Array.from({ length: ROWS }, () => new Array(COLS).fill(" "))
+    );
+    for (let z = 0; z < SHEETS; z++) {
+      for (let y = 0; y < ROWS; y++) {
+        for (let x = 0; x < COLS; x++) {
+          sheets[z][y][x] = seededScalar(z, y, x, 42);
+        }
+      }
+    }
+    stampGoose(sheets[0], Math.floor(ROWS/2)-4, Math.floor(COLS/2)-6);
+    // also stamp a few more geese for fun
+    stampFlock(sheets[12], 5);
+    stampFlock(sheets[30], 7);
+    stampFlock(sheets[55], 4);
+    return sheets;
+  }
+
+  // col label for excel style
+  function colLabel(c) {
+    let s = "";
+    c++;
+    while (c > 0) { s = String.fromCharCode(64 + (c % 26 || 26)) + s; c = Math.floor((c - 1) / 26); }
+    return s;
+  }
+
+  // resolve cell formulas (simple)
+  function parseRef(expr, sheetIdx) {
+    const m = expr.match(/^=S(\d+)\.([A-Z]+)(\d+)$/i);
+    if (m) {
+      const s = parseInt(m[1]) - 1;
+      const c = m[2].toUpperCase().split("").reduce((a,ch) => a*26 + ch.charCodeAt(0)-64, 0) - 1;
+      const r = parseInt(m[3]) - 1;
+      return { s, r, c };
+    }
+    const m2 = expr.match(/^=([A-Z]+)(\d+)$/i);
+    if (m2) {
+      const c = m2[1].toUpperCase().split("").reduce((a,ch) => a*26 + ch.charCodeAt(0)-64, 0) - 1;
+      const r = parseInt(m2[2]) - 1;
+      return { s: sheetIdx, r, c };
+    }
+    return null;
+  }
+
+  // --------------------------------------------------------------
+  //  Main App — NO AGENTS, ONLY HONK & CHAOS
+  // --------------------------------------------------------------
+  function App() {
+    const [sheets, setSheets] = useState(() => makeGooseCube());
+    const [cur, setCur] = useState(0);
+    const [selR, setSelR] = useState(120);
+    const [selC, setSelC] = useState(120);
+    const [scrollR, setScrollR] = useState(0);
+    const [scrollC, setScrollC] = useState(0);
+    const [formula, setFormula] = useState("");
+    const [editMode, setEditMode] = useState(false);
+    const [isingSim, setIsingSim] = useState(false);
+    const [shake, setShake] = useState(0);
+    const [animPlaying, setAnimPlaying] = useState(false);
+    const [animFrame, setAnimFrame] = useState(0);
+    const [animFPS, setAnimFPS] = useState(12);
+    const [animLoop, setAnimLoop] = useState(true);
+    const [gooseChaosActive, setGooseChaosActive] = useState(false);
+    const [honkMeter, setHonkMeter] = useState(0);
+    const [honkLegend, setHonkLegend] = useState("🦢 HONK READY");
+
+    const formulaRef = useRef(null);
+    const simRef = useRef(null);
+    const chaosIntervalRef = useRef(null);
+    const audioCtxRef = useRef(null);
+    const gooseWalkRef = useRef(null);
+
+    // ----- HONK ENGINE (many different quacks) -----
+    const honk = useCallback((type = "quack") => {
+      try {
+        if (!audioCtxRef.current) {
+          audioCtxRef.current = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        const ctx = audioCtxRef.current;
+        if (ctx.state === 'suspended') ctx.resume();
+        const now = ctx.currentTime;
+        
+        if (type === "quack") {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(880, now);
+          osc.frequency.exponentialRampToValueAtTime(440, now + 0.08);
+          osc.frequency.exponentialRampToValueAtTime(660, now + 0.12);
+          osc.frequency.exponentialRampToValueAtTime(330, now + 0.2);
+          gain.gain.setValueAtTime(0.3, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+          osc.start();
+          osc.stop(now + 0.35);
+          
+          const osc2 = ctx.createOscillator();
+          const gain2 = ctx.createGain();
+          osc2.connect(gain2);
+          gain2.connect(ctx.destination);
+          osc2.type = 'triangle';
+          osc2.frequency.setValueAtTime(620, now + 0.15);
+          osc2.frequency.exponentialRampToValueAtTime(410, now + 0.28);
+          gain2.gain.setValueAtTime(0.2, now + 0.15);
+          gain2.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
+          osc2.start(now + 0.15);
+          osc2.stop(now + 0.38);
+        } 
+        else if (type === "angry") {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(280, now + 0.1);
+          gain.gain.setValueAtTime(0.4, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
+          osc.start();
+          osc.stop(now + 0.25);
+        }
+        else if (type === "flock") {
+          for (let i=0;i<3;i++) {
+            const delay = i*0.05;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.type = 'sine';
+            const baseFreq = 700 - i*100;
+            osc.frequency.setValueAtTime(baseFreq, now+delay);
+            osc.frequency.exponentialRampToValueAtTime(baseFreq-200, now+delay+0.1);
+            gain.gain.setValueAtTime(0.2, now+delay);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now+delay+0.2);
+            osc.start(now+delay);
+            osc.stop(now+delay+0.2);
+          }
+        }
+        setHonkMeter(m => Math.min(100, m+5));
+        setTimeout(() => setHonkMeter(m => Math.max(0, m-1)), 800);
+      } catch(e) { console.warn("honk error", e); }
+    }, []);
+
+    const randomHonk = useCallback(() => {
+      const types = ["quack", "angry", "flock"];
+      const r = types[Math.floor(Math.random()*types.length)];
+      honk(r);
+    }, [honk]);
+
+    // ----- GOOSE CHAOS MODE: stamps, ising bursts, random honks, shakes -----
+    const startGooseChaos = useCallback(() => {
+      if (chaosIntervalRef.current) clearInterval(chaosIntervalRef.current);
+      setGooseChaosActive(true);
+      setHonkLegend("🔥 GOOSE CHAOS ACTIVE 🔥");
+      chaosIntervalRef.current = setInterval(() => {
+        setSheets(prev => {
+          const next = [...prev];
+          // apply Ising to current sheet with extra goose stamps
+          next[cur] = isingStep(prev[cur]);
+          // random goose stampede on random sheets
+          const randSheet = Math.floor(Math.random() * SHEETS);
+          const stampSheet = [...next[randSheet]];
+          stampFlock(stampSheet, Math.floor(Math.random() * 6) + 2);
+          next[randSheet] = stampSheet;
+          // add more goose footprints on current layer
+          for (let i=0;i<15;i++) {
+            const rr = Math.floor(Math.random()*ROWS);
+            const cc = Math.floor(Math.random()*COLS);
+            next[cur][rr][cc] = ["@","#","&","+","🦢","🦆","*","="][Math.floor(Math.random()*8)];
+          }
+          return next;
+        });
+        randomHonk();
+        setShake(prev => Math.min(8, prev+2));
+        setTimeout(() => setShake(0), 200);
+      }, 700);
+    }, [cur, randomHonk]);
+
+    const stopGooseChaos = useCallback(() => {
+      if (chaosIntervalRef.current) clearInterval(chaosIntervalRef.current);
+      setGooseChaosActive(false);
+      setHonkLegend("🦢 HONK PEACE");
+    }, []);
+
+    const toggleGooseChaos = useCallback(() => {
+      if (gooseChaosActive) stopGooseChaos();
+      else startGooseChaos();
+    }, [gooseChaosActive, startGooseChaos, stopGooseChaos]);
+
+    // HONK EXPLOSION (summon goose stampede)
+    const gooseStampede = useCallback(() => {
+      randomHonk();
+      randomHonk();
+      setShake(10);
+      setSheets(prev => {
+        const next = [...prev];
+        // stamp many geese across 8 random sheets
+        for (let s=0; s<8; s++) {
+          const sheetIdx = Math.floor(Math.random() * SHEETS);
+          const sheetCopy = [...next[sheetIdx]];
+          stampFlock(sheetCopy, 12);
+          next[sheetIdx] = sheetCopy;
+        }
+        // also add golden goose letters
+        for (let i=0;i<60;i++) {
+          const r = Math.floor(Math.random()*ROWS);
+          const c = Math.floor(Math.random()*COLS);
+          next[cur][r][c] = ["🦢","G","O","O","S","E","H","O","N","K","⚡"][Math.floor(Math.random()*11)];
+        }
+        return next;
+      });
+      if (!isingSim) {
+        setIsingSim(true);
+        setTimeout(() => setIsingSim(false), 2000);
+      }
+      setHonkMeter(100);
+      setTimeout(() => setHonkMeter(30), 300);
+    }, [cur, randomHonk, isingSim]);
+
+    // resolve formulas for display
+    const resolveCell = useCallback((s, r, c, visited = new Set()) => {
+      const key = `${s},${r},${c}`;
+      if (visited.has(key)) return "!";
+      visited.add(key);
+      if (s<0||s>=SHEETS||r<0||r>=ROWS||c<0||c>=COLS) return "?";
+      const v = sheets[s][r][c];
+      if (typeof v === "string" && v.startsWith("=")) {
+        const ref = parseRef(v, s);
+        if (ref) return resolveCell(ref.s, ref.r, ref.c, visited);
+        return "?";
+      }
+      return v;
+    }, [sheets]);
+
+    const displayChar = useCallback((s, r, c) => {
+      const v = sheets[s][r][c];
+      if (typeof v === "string" && v.startsWith("=")) return resolveCell(s,r,c);
+      return v;
+    }, [sheets, resolveCell]);
+
+    const cellColor = useCallback((ch) => {
+      if (ch === "🦢" || ch === "🦆") return "#ffaa66";
+      const sc = SHELL_CHARS.find(x => x.char === ch);
+      return sc ? sc.color : null;
+    }, []);
+
+    const setCell = useCallback((s, r, c, val) => {
+      setSheets(prev => {
+        const next = prev.map(sh => sh.map(row => [...row]));
+        next[s][r][c] = val;
+        return next;
+      });
+    }, []);
+
+    // Ising effect toggle
+    useEffect(() => {
+      if (!isingSim) { clearInterval(simRef.current); return; }
+      simRef.current = setInterval(() => {
+        setSheets(prev => {
+          const next = [...prev];
+          next[cur] = isingStep(prev[cur]);
+          return next;
+        });
+      }, 140);
+      return () => clearInterval(simRef.current);
+    }, [isingSim, cur]);
+
+    // Animation flipbook
+    useEffect(() => {
+      if (animPlaying) {
+        const interval = setInterval(() => {
+          setAnimFrame(prev => {
+            let next = prev + 1;
+            if (next >= SHEETS) {
+              if (animLoop) next = 0;
+              else { setAnimPlaying(false); return prev; }
+            }
+            setCur(next);
+            return next;
+          });
+        }, 1000 / animFPS);
+        return () => clearInterval(interval);
+      }
+    }, [animPlaying, animFPS, animLoop]);
+
+    useEffect(() => {
+      if (shake > 0) {
+        const timer = setTimeout(() => setShake(shake-1), 50);
+        return () => clearTimeout(timer);
+      }
+    }, [shake]);
+
+    // cleanup chaos on unmount
+    useEffect(() => {
+      return () => {
+        if (chaosIntervalRef.current) clearInterval(chaosIntervalRef.current);
+        if (simRef.current) clearInterval(simRef.current);
+      };
+    }, []);
+
+    // keyboard navigation
+    const handleKey = useCallback((e) => {
+      if (editMode) return;
+      const move = {ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]};
+      if (move[e.key]) {
+        e.preventDefault();
+        const [dr, dc] = move[e.key];
+        setSelR(r => { let nr = Math.min(ROWS-1, Math.max(0, r+dr)); if(nr<scrollR) setScrollR(nr); else if(nr>=scrollR+VISIBLE_ROWS) setScrollR(nr-VISIBLE_ROWS+1); return nr; });
+        setSelC(c => { let nc = Math.min(COLS-1, Math.max(0, c+dc)); if(nc<scrollC) setScrollC(nc); else if(nc>=scrollC+VISIBLE_COLS) setScrollC(nc-VISIBLE_COLS+1); return nc; });
+        return;
+      }
+      if (e.key === "PageUp") { setCur(c => Math.max(0,c-1)); return; }
+      if (e.key === "PageDown") { setCur(c => Math.min(SHEETS-1,c+1)); return; }
+      if (e.key === "Delete" || e.key === "Backspace") { setCell(cur,selR,selC," "); randomHonk(); return; }
+      if (e.key === "Enter" || e.key === "F2") { setEditMode(true); setFormula(sheets[cur][selR][selC]); setTimeout(()=>formulaRef.current?.focus(),0); return; }
+      if (SM7_SET.has(e.key) && e.key.length===1 && !e.ctrlKey && !e.metaKey) { setCell(cur,selR,selC,e.key); if(Math.random()<0.3) randomHonk(); return; }
+    }, [editMode, cur, selR, selC, scrollR, scrollC, sheets, setCell, randomHonk]);
+
+    const commitFormula = () => {
+      if (formula.startsWith("=")) setCell(cur,selR,selC,formula);
+      else { const ch = [...formula].find(c => SM7_SET.has(c)) || " "; setCell(cur,selR,selC,ch); }
+      setEditMode(false);
+      setFormula("");
+      randomHonk();
+    };
+
+    const visRows = useMemo(() => Array.from({length: VISIBLE_ROWS}, (_,i) => i+scrollR), [scrollR]);
+    const visCols = useMemo(() => Array.from({length: VISIBLE_COLS}, (_,i) => i+scrollC), [scrollC]);
+    const cellVal = sheets[cur][selR][selC];
+
+    return (
+      <div tabIndex={0} onKeyDown={handleKey} style={{background:"#0a0c12", minHeight:"100vh", padding:"8px", outline:"none"}}>
+        {/* GOLDEN HONK PANEL */}
+        <div className="gold-panel" style={{display:"flex", flexWrap:"wrap", alignItems:"center", justifyContent:"space-between", gap:10}}>
+          <div style={{display:"flex", gap:12, alignItems:"center"}}>
+            <span style={{fontSize:"1.3rem", fontWeight:"bold", color:"#ffcf6e"}}>🦢 HONK CUBE 64×246×246 🦢</span>
+            <button className="quack-btn" onClick={() => { randomHonk(); setShake(3); }}>🦆 RANDOM HONK</button>
+            <button className="goose-btn" onClick={gooseStampede}>🌀 GOOSE STAMPEDE 🌀</button>
+            <button 
+              onClick={toggleGooseChaos} 
+              className={gooseChaosActive ? "chaos-btn-active" : ""}
+              style={{background: gooseChaosActive ? "#aa2e1e" : "#3a2a3a", border:"none", borderRadius:40, padding:"6px 16px", fontWeight:"bold", color:"#ffbb77"}}>
+              {gooseChaosActive ? "⚡ CHAOS MODE ON ⚡" : "🐣 START GOOSE CHAOS"}
+            </button>
+          </div>
+          <div style={{display:"flex", gap:6, alignItems:"center"}}>
+            <button onClick={()=>setAnimPlaying(!animPlaying)} style={{background:"#2c3e66", border:"none", borderRadius:20, padding:"4px 12px", color:"white"}}>{animPlaying ? "⏸️" : "▶️"} ANIM</button>
+            <span style={{color:"#aaa", fontSize:12}}>{animFrame+1}/{SHEETS}</span>
+            <input type="range" min={0} max={SHEETS-1} value={animFrame} onChange={e=>{let f=+e.target.value; setAnimFrame(f); setCur(f);}} style={{width:90}}/>
+            <span style={{color:"#aaa", fontSize:10}}>{animFPS}fps</span>
+            <input type="range" min={4} max={30} value={animFPS} onChange={e=>setAnimFPS(+e.target.value)} style={{width:60}}/>
+            <label style={{color:"#ccc", fontSize:11}}><input type="checkbox" checked={animLoop} onChange={e=>setAnimLoop(e.target.checked)}/> loop</label>
+          </div>
+          <div style={{display:"flex", gap:6}}>
+            <button onClick={()=>setIsingSim(v=>!v)} style={{background:isingSim?"#aa5c3c":"#2a2e45", border:"none", borderRadius:20, padding:"4px 12px", color:"white", fontSize:11}}>{isingSim ? "🌀 ISING WILD" : "⏹️ ISING OFF"}</button>
+          </div>
+        </div>
+
+        {/* Honk Meter & Goose mood */}
+        <div style={{display:"flex", gap:16, marginBottom:10, alignItems:"center"}}>
+          <div style={{flex:1, background:"#1e1a2f", borderRadius:30, height:12, overflow:"hidden"}}>
+            <div style={{width:`${honkMeter}%`, background:"#ffb347", height:"100%", transition:"width 0.1s linear"}}></div>
+          </div>
+          <span style={{fontSize:12, color:"#ffaa66", fontFamily:"monospace"}}>{honkLegend}</span>
+          <span style={{fontSize:18}}>🦢</span>
+        </div>
+
+        {/* Cell editor */}
+        <div style={{display:"flex", gap:8, marginBottom:8, alignItems:"center"}}>
+          <span style={{fontFamily:"monospace", fontSize:13, background:"#00000066", padding:"2px 10px", borderRadius:20, color:"#ffb347"}}>{colLabel(selC)}{selR+1}</span>
+          <input ref={formulaRef} value={editMode ? formula : (cellVal||"")} onChange={e=>editMode&&setFormula(e.target.value)} onFocus={()=>{if(!editMode){setEditMode(true); setFormula(cellVal||"");}}} onBlur={commitFormula} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault(); commitFormula();} if(e.key==="Escape"){setEditMode(false); setFormula("");}}} style={{flex:1, background:"#1b1d2b", border:"1px solid #4a4e6b", borderRadius:12, padding:"6px 12px", color:"#eedd99", fontFamily:"monospace"}} placeholder="value or =S2.A1" />
+        </div>
+
+        {/* Sheet tabs (Z-axis) */}
+        <div style={{display:"flex", gap:4, flexWrap:"wrap", marginBottom:10}}>
+          {Array.from({length: 32}, (_,i)=>i).map(i=> <button key={i} onClick={()=>setCur(i)} style={{background:cur===i?"#e67e22":"#22252e", border:"none", borderRadius:16, padding:"2px 10px", color:cur===i?"white":"#aaa", fontSize:11, cursor:"pointer"}}>{i+1}</button>)}
+          <span style={{color:"#666"}}>...</span>
+          {Array.from({length: 32}, (_,i)=>i+32).map(i=> <button key={i} onClick={()=>setCur(i)} style={{background:cur===i?"#e67e22":"#22252e", border:"none", borderRadius:16, padding:"2px 10px", color:cur===i?"white":"#aaa", fontSize:11}}>{i+1}</button>)}
+        </div>
+
+        {/* GRID (2D slice) with goose shake */}
+        <div className={`grid-container ${shake ? "shake-grid" : ""}`}>
+          <table style={{borderSpacing:0}}>
+            <thead><tr><th style={{width:36}}></th>{visCols.map(c=> <th key={c} style={{fontSize:9, color:"#8a8daa", fontWeight:400, width:14}}>{colLabel(c)}</th>)}</tr></thead>
+            <tbody>
+              {visRows.map(r=> <tr key={r}>
+                <td style={{textAlign:"right", paddingRight:6, fontSize:9, color:"#8a8daa", borderRight:"0.5px solid #333"}}>{r+1}</td>
+                {visCols.map(c=> {
+                  const ch = displayChar(cur, r, c);
+                  const isSel = (r===selR && c===selC);
+                  const col = cellColor(ch);
+                  return <td key={c} onClick={()=>{setSelR(r); setSelC(c); setFormula(sheets[cur][r][c]||""); if(Math.random()<0.2) randomHonk();}} style={{width:14, height:14, textAlign:"center", fontSize:11, fontFamily:"monospace", padding:0, background:isSel?"#4a2e1a":col?"#221c1c":"transparent", color:isSel?"#ffdd99":col||"#bbb", outline:isSel?"1px solid gold":"none", fontWeight:col?500:400}}>{ch===" "?"":ch}</td>;
+                })}
+              </tr>)}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Scroll & Legend */}
+        <div style={{marginTop:10, display:"flex", gap:12, flexWrap:"wrap", alignItems:"center"}}>
+          <span style={{fontSize:10, color:"#aaa"}}>scroll Y:</span> <input type="range" min={0} max={ROWS-VISIBLE_ROWS} value={scrollR} onChange={e=>setScrollR(+e.target.value)} style={{width:100}}/>
+          <span style={{fontSize:10, color:"#aaa"}}>scroll X:</span> <input type="range" min={0} max={COLS-VISIBLE_COLS} value={scrollC} onChange={e=>setScrollC(+e.target.value)} style={{width:100}}/>
+          <div style={{display:"flex", gap:8, marginLeft:"auto", flexWrap:"wrap"}}>
+            {SHELL_CHARS.slice(0,5).map(s=> <span key={s.char} style={{fontSize:10, color:s.color}}><b>{s.char}</b> {s.label}</span>)}
+            <span style={{fontSize:10, color:"#ffaa66"}}>🦢 GOOSE</span>
+          </div>
+        </div>
+        <div style={{fontSize:9, color:"#6a6e8a", textAlign:"center", marginTop:12}}>⚡ NO AGENTS, ONLY HONK · 64×246×246 SCALAR SEED · GOOSE CHAOS ENGINE ⚡</div>
+      </div>
+    );
+  }
+
+  ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+<div class="goose-float">🦢 HONK THE CUBE 🦆</div>
+</body>
+</html>

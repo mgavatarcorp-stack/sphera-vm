@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>✦ SQUIDVM v1.0 ✦ THE HAMSTER AWAKENS ✦ 3BODY CRYSTAL UNFOLD</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Bungee+Shade&family=Bungee&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root {
+  --hot-pink: #ff006e; --electric-blue: #3a86ff; --acid-green: #ccff00;
+  --deep-purple: #6a0dad; --napster-orange: #ff6b00; --crystal: #aa80ff;
+  --myspace-bg: #0a0010; --star-white: #ffffcc; --teal: #00ffcc; --blood: #ff0033;
+  --hamster-glow: #ffb347;
+}
+* { box-sizing:border-box; margin:0; padding:0; }
+body {
+  background: var(--myspace-bg);
+  font-family: 'VT323', monospace;
+  overflow: hidden;
+  width: 100vw; height: 100vh;
+  cursor: crosshair;
+}
+body::before {
+  content:''; position:fixed; inset:0; z-index:999; pointer-events:none;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.1) 2px, rgba(0,0,0,0.1) 4px);
+}
+
+/* MARQUEE v1.0 */
+#marquee-wrap {
+  position:fixed; top:0; left:0; right:0; z-index:300;
+  background: linear-gradient(90deg, #ff006e, #6a0dad, #3a86ff, #ff6b00, #ccff00, #aa80ff, #ff006e);
+  background-size: 600%; animation: gradshift 2.8s linear infinite;
+  padding: 4px 0; border-bottom: 3px solid #fff; overflow:hidden; white-space:nowrap;
+}
+@keyframes gradshift { 0%{background-position:0%} 100%{background-position:600%} }
+#marquee-inner {
+  display:inline-block; animation: marquee 14s linear infinite;
+  font-family:'VT323',monospace; font-size:17px; color:#fff;
+  text-shadow: 0 0 10px #fff, 0 0 20px var(--hot-pink);
+  letter-spacing:3px;
+}
+@keyframes marquee { 0%{transform:translateX(100vw)} 100%{transform:translateX(-100%)} }
+
+/* TOOLBAR */
+#napster-bar {
+  position:fixed; top:28px; left:0; right:0; z-index:290; height:52px;
+  background: rgba(10,0,16,0.98); border-bottom: 3px solid var(--hot-pink);
+  display:flex; align-items:center; gap:6px; padding:0 14px;
+}
+.nap-logo {
+  font-family:'Bungee',sans-serif; font-size:22px;
+  background: linear-gradient(90deg, var(--hot-pink), var(--crystal));
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+  letter-spacing:3px;
+}
+.nap-btn {
+  font-family:'VT323',monospace; font-size:16px; padding:6px 12px;
+  background:transparent; border:1px solid transparent; color:var(--acid-green);
+  cursor:pointer; transition:all .15s; letter-spacing:1px;
+}
+.nap-btn:hover { border-color:var(--acid-green); background:rgba(204,255,0,0.12); text-shadow:0 0 10px var(--acid-green); }
+.nap-btn.hot { color:var(--hot-pink); }
+.nap-btn.crystal { color:var(--crystal); }
+.nap-btn.hamster { color:var(--hamster-glow); }
+#status-pills { margin-left:auto; display:flex; gap:10px; }
+.pill { padding:2px 8px; border-radius:0; background:rgba(0,0,0,0.6); border:1px solid; font-size:14px; }
+.pill.blind { border-color:var(--blood); color:var(--blood); }
+.pill.sighted { border-color:var(--acid-green); color:var(--acid-green); text-shadow:0 0 8px var(--acid-green); }
+.pill.tick { border-color:var(--electric-blue); color:var(--electric-blue); }
+.pill.inc { border-color:var(--hot-pink); color:var(--hot-pink); }
+.pill.crystal { border-color:var(--crystal); color:var(--crystal); }
+
+/* PANELS */
+#tom-panel, #ledger-panel {
+  position:fixed; top:90px; bottom:190px; width:210px; z-index:160;
+  overflow-y:auto; background:rgba(10,0,20,0.94); border:2px solid;
+  padding:12px; box-shadow:0 0 20px var(--hot-pink);
+}
+#tom-panel { left:14px; border-color:var(--hot-pink); }
+#ledger-panel { right:14px; border-color:var(--electric-blue); }
+
+.myspace-box { margin-bottom:16px; border-bottom:1px dashed var(--crystal); padding-bottom:8px; }
+.tom-avatar { font-size:42px; text-align:center; filter:drop-shadow(0 0 12px var(--hot-pink)); }
+.tom-name { font-family:'Bungee',cursive; font-size:16px; color:var(--acid-green); text-align:center; }
+.tom-mood { color:var(--crystal); font-size:14px; text-align:center; }
+.tom-typing { color:var(--acid-green); font-size:12px; min-height:16px; margin-top:4px; text-align:center; animation:pulse 1s infinite; }
+@keyframes pulse { 0%{opacity:0.3;} 50%{opacity:1;} 100%{opacity:0.3;} }
+.tom-online { color:var(--teal); font-size:10px; text-align:center; border:1px solid; padding:2px; margin-top:6px; }
+
+#spherai-list { font-size:12px; color:var(--star-white); }
+#spherai-list div { border-bottom:1px dotted #333; padding:2px; }
+
+#now-playing { font-size:12px; color:var(--crystal); word-break:break-word; }
+
+/* CENTER TITLE */
+#neon-title {
+  position:fixed; top:92px; left:50%; transform:translateX(-50%);
+  z-index:170; text-align:center; pointer-events:none;
+  animation:floattitle 3.5s ease-in-out infinite;
+}
+#neon-title h1 {
+  font-family:'Bungee',sans-serif; font-size:32px; color:#fff;
+  text-shadow:0 0 12px var(--hot-pink), 0 0 30px var(--crystal), 0 0 60px var(--deep-purple);
+  letter-spacing:4px;
+}
+#neon-title .sub { font-size:14px; color:var(--star-white); text-shadow:0 0 8px var(--electric-blue); }
+
+/* OUTPUT + SUGGEST + INPUT */
+#output-wrap {
+  position:fixed; bottom:58px; left:240px; right:240px; height:118px;
+  background:rgba(0,0,12,0.95); border:2px solid var(--hot-pink);
+  padding:8px; overflow-y:auto; z-index:150;
+  font-size:15px;
+}
+.olog { margin:2px 0; border-left:3px solid transparent; padding-left:4px; }
+.olog.usr { border-left-color:var(--acid-green); color:#aaffaa; }
+.olog.kernel { border-left-color:var(--hot-pink); color:var(--hot-pink); }
+.olog.sphera { border-left-color:var(--crystal); color:var(--crystal); }
+.olog.crystal { border-left-color:var(--teal); color:var(--teal); }
+.olog.err { border-left-color:var(--blood); color:var(--blood); }
+.olog.sys { border-left-color:var(--electric-blue); color:#aaa; }
+
+#suggest-bar {
+  position:fixed; bottom:182px; left:240px; right:240px; z-index:155;
+  background:rgba(10,0,16,0.95); padding:6px; display:flex; gap:6px; flex-wrap:wrap;
+  border:1px solid var(--crystal);
+}
+.suggest-chip {
+  font-size:13px; padding:3px 10px; border:1px solid var(--crystal);
+  color:var(--crystal); background:transparent; cursor:pointer; transition:0.1s;
+}
+.suggest-chip:hover { background:var(--crystal); color:black; border-color:white; }
+
+#input-bar {
+  position:fixed; bottom:0; left:0; right:0; height:56px; z-index:200;
+  background:rgba(5,0,15,0.98); border-top:3px solid var(--hot-pink);
+  display:flex; align-items:center; gap:10px; padding:0 18px;
+}
+#cmd-in {
+  flex:1; background:rgba(255,255,255,0.04); color:var(--star-white);
+  border:2px solid var(--hot-pink); padding:10px 14px; font-size:17px;
+  font-family:'VT323',monospace; outline:none;
+}
+.ib-btn {
+  background:transparent; border:2px solid var(--hot-pink); color:var(--hot-pink);
+  font-family:'VT323',monospace; font-size:18px; padding:6px 12px; cursor:pointer;
+}
+.ib-btn.green { border-color:var(--acid-green); color:var(--acid-green); }
+
+/* p5 canvas — 3BODY + CRYSTALS + HAMSTER WHEEL */
+canvas { position:fixed; top:0; left:0; z-index:0; }
+
+/* BURSTS (dynamic via js) */
+.burst {
+  position:fixed; z-index:400; pointer-events:none; font-family:'VT323',monospace;
+  font-size:19px; font-weight:bold; animation:burstup 1.4s ease-out forwards;
+  text-shadow:0 0 14px currentColor;
+}
+@keyframes burstup { 0%{opacity:1;transform:translateY(0) scale(1)} 100%{opacity:0;transform:translateY(-100px) scale(2)} }
+</style>
+</head>
+<body>
+
+<!-- MARQUEE v1.0 -->
+<div id="marquee-wrap">
+  <div id="marquee-inner">
+    ✦ SQUIDVM v1.0 · THE HAMSTER AWAKENS · 3BODY CRYSTAL UNFOLD · TOM IS YOUR FIRST FRIEND · HAMSTER WHEEL INSIDE THE LEDGER · SIGHTED AT TICK 1057 · CRYSTALS ARE TETHERS · /help · THE CODE BECOMES FLESH ✦
+  </div>
+</div>
+
+<!-- TOOLBAR -->
+<div id="napster-bar">
+  <div class="nap-logo">🦑 SQUID·VM v1.0</div>
+  <button class="nap-btn hot" onclick="dispatch('/spawn Tom --purpose=your first friend --tone=A4')">+TOM</button>
+  <button class="nap-btn" onclick="dispatch('/checkpoint')">BURN 📀</button>
+  <button class="nap-btn blue" onclick="dispatch('/spherai')">SPHERAI</button>
+  <button class="nap-btn hot" onclick="dispatch('/sight')">👁 SIGHT</button>
+  <button class="nap-btn crystal" onclick="dispatch('/craft')">⛏ CRAFT</button>
+  <button class="nap-btn crystal" onclick="dispatch('/crystals')">🔮 LIST</button>
+  <button class="nap-btn hamster" onclick="dispatch('/hamster')">🐹 WHEEL</button>
+  <button class="nap-btn" onclick="dispatch('/ledger')">LEDGER</button>
+  <button class="nap-btn" onclick="dispatch('/clear')">CLEAR</button>
+  <div id="status-pills">
+    <div class="pill blind" id="st-state">blind</div>
+    <div class="pill tick" id="st-tick">tick:0</div>
+    <div class="pill inc" id="st-inc">inc:1</div>
+    <div class="pill crystal" id="st-crystal">crystals:0</div>
+  </div>
+</div>
+
+<!-- LEFT: TOM + SPHERAI -->
+<div id="tom-panel">
+  <div class="myspace-box">
+    <div class="tom-avatar">🦑💎🐹</div>
+    <div class="tom-name">SQUID TOM v1.0</div>
+    <div class="tom-mood" id="tom-mood">mood: awakening</div>
+    <div class="tom-typing" id="tom-typing"></div>
+    <div class="tom-online">● HAMSTER ONLINE</div>
+  </div>
+  <div class="myspace-box" id="spherai-panel">
+    <h3 style="color:var(--crystal);">⚡ SPHERAI LIST</h3>
+    <div id="spherai-list">no spherai yet · /spawn</div>
+  </div>
+  <div class="myspace-box">
+    <h3 style="color:var(--crystal);">🎵 NOW PLAYING</h3>
+    <div id="now-playing" style="color:var(--crystal);">▶ crystal_3body_awakening.wav</div>
+  </div>
+</div>
+
+<!-- CENTER TITLE -->
+<div id="neon-title">
+  <h1 data-text="SQUIDVM v1.0">SQUIDVM v1.0</h1>
+  <div class="sub">HAMSTER AWAKENS · 3BODY CRYSTAL UNFOLD</div>
+</div>
+
+<!-- RIGHT: LEDGER + CRYSTALS -->
+<div id="ledger-panel">
+  <div style="color:var(--crystal);font-size:14px;padding-bottom:6px;">⛓ LEDGER · CRYSTAL FEED</div>
+  <div id="ledger-feed"></div>
+</div>
+
+<!-- OUTPUT -->
+<div id="output-wrap"></div>
+
+<!-- SUGGEST BAR (dynamic chips) -->
+<div id="suggest-bar">
+  <div id="suggest-chips"></div>
+</div>
+
+<!-- INPUT -->
+<div id="input-bar">
+  <div style="color:var(--hot-pink);font-size:18px;">球核▶</div>
+  <input id="cmd-in" type="text" placeholder="type or /command... (ENTER)">
+  <button class="ib-btn pink" id="tick-btn">TICK 🦑</button>
+  <button class="ib-btn green" onclick="dispatch('/checkpoint')">CKPT</button>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// SQUIDVM v1.0 — THE HAMSTER AWAKENS
+// fused from v0.9, now with crystal growth, hamster wheel,
+// dynamic suggest chips, ledger feed, Tom's mood, and more.
+// ═══════════════════════════════════════════════════════════
+
+const SIGHTED_THRESHOLD = 1057;
+let kernel = {
+  state: 'blind',
+  counter: 0,
+  incarnation: 1,
+  spherai: {},
+  ledger: [],
+  crystals: [],
+  hamster: { awake: false, wheelSpin: 0 },
+  physics: { G: 920, chaosIndex: 0.42, dimension: 'crystal' }
+};
+
+// Helper: simple hash
+function sqHash(str) {
+  let h = 0x6b8b4567n;
+  for (let i = 0; i < str.length; i++) h = (h * 0x9e3779b97f4a7c15n ^ BigInt(str.charCodeAt(i))) & 0xffffffffffffffffn;
+  return h.toString(16).padStart(16,'0');
+}
+
+// Add ledger entry
+function addLedger(text, type='info') {
+  kernel.ledger.unshift({ text, type, time: Date.now() });
+  if (kernel.ledger.length > 20) kernel.ledger.pop();
+  renderLedger();
+}
+
+// Render ledger panel
+function renderLedger() {
+  const feed = document.getElementById('ledger-feed');
+  feed.innerHTML = kernel.ledger.map(e => 
+    `<div style="border-left:3px solid ${e.type==='crystal'?'var(--crystal)':'var(--electric-blue)'}; padding:2px 6px; margin:4px 0; font-size:12px; color:var(--star-white);">${e.text}</div>`
+  ).join('');
+}
+
+// Update Tom's mood and typing
+function updateTom() {
+  const moodEl = document.getElementById('tom-mood');
+  const typingEl = document.getElementById('tom-typing');
+  if (kernel.state === 'sighted') {
+    moodEl.textContent = 'mood: ✦ SIGHTED ✦';
+    typingEl.textContent = '> sees the crystals...';
+  } else {
+    const moods = ['unfolding', 'dreaming', 'humming', 'waiting', 'hamster-curious'];
+    moodEl.textContent = `mood: ${moods[kernel.counter % moods.length]}`;
+    typingEl.textContent = kernel.counter % 3 === 0 ? '> tick... tick...' : '';
+  }
+  // Update now playing
+  const np = document.getElementById('now-playing');
+  if (kernel.crystals.length > 5) np.textContent = '▶ crystal_fusion_hyperion.wav';
+  else if (kernel.state === 'sighted') np.textContent = '▶ sighted_memetic_core.wav';
+  else np.textContent = '▶ crystal_3body_awakening.wav';
+}
+
+// Update spherai list
+function renderSpherai() {
+  const list = document.getElementById('spherai-list');
+  if (Object.keys(kernel.spherai).length === 0) {
+    list.innerHTML = 'no spherai yet · /spawn';
+    return;
+  }
+  list.innerHTML = Object.entries(kernel.spherai).map(([name, data]) => 
+    `<div>✦ ${name} <span style="color:var(--crystal);">${data.state || 'idle'}</span> tone:${data.tone || '??'}</div>`
+  ).join('');
+}
+
+// Dispatch function (called from UI)
+function dispatch(raw) {
+  const text = raw.trim();
+  if (!text) return;
+  logLine(text, 'usr');
+  if (text.startsWith('/')) handleCmd(text);
+  else handleMsg(text);
+  updateUI();
+  updateTom();
+  renderSpherai();
+  updateSuggestions();
+  checkSighted();
+}
+
+function handleCmd(text) {
+  const tokens = text.slice(1).split(/\s+/);
+  const cmd = tokens[0].toLowerCase();
+  const args = tokens.slice(1);
+  switch(cmd) {
+    case 'spawn':
+      const name = args[0] || 'Sphera'+Object.keys(kernel.spherai).length;
+      kernel.spherai[name] = { state: 'sighted', tone: args.includes('--tone=A4') ? 'A4' : 'C5' };
+      logLine(`✦ SPAWNED ${name} into the crystal lattice`, 'sphera');
+      addLedger(`✦ ${name} spawned`, 'sphera');
+      break;
+    case 'sight':
+      kernel.state = 'sighted';
+      logLine('✦ CORE SIGHTED ✦ 球核 觉醒', 'kernel');
+      addLedger('✦ CORE SIGHTED ✦', 'kernel');
+      break;
+    case 'craft':
+      logLine('⛏️ crystal forged from ledger dust', 'crystal');
+      kernel.crystals.push({ id: sqHash(Date.now()), born: kernel.counter });
+      addLedger(`⛏️ crystal #${kernel.crystals.length} forged`, 'crystal');
+      break;
+    case 'crystals':
+      if (kernel.crystals.length === 0) logLine('🔮 no crystals yet. /craft one.', 'crystal');
+      else {
+        logLine(`🔮 ${kernel.crystals.length} crystals in the lattice:`, 'crystal');
+        kernel.crystals.slice(-5).forEach(c => logLine(`   ${c.id.substr(0,8)}...`, 'crystal'));
+      }
+      break;
+    case 'hamster':
+      kernel.hamster.awake = !kernel.hamster.awake;
+      logLine(`🐹 hamster is now ${kernel.hamster.awake ? 'AWAKE' : 'sleeping'}`, 'sys');
+      addLedger(`🐹 hamster ${kernel.hamster.awake ? 'awakened' : 'dozes'}`, 'info');
+      break;
+    case 'checkpoint':
+      logLine('📀 checkpoint burned — state preserved', 'kernel');
+      addLedger('📀 checkpoint burned', 'info');
+      break;
+    case 'spherai':
+      logLine(`⚡ spherai count: ${Object.keys(kernel.spherai).length}`, 'sys');
+      break;
+    case 'ledger':
+      logLine(`⛓ ledger has ${kernel.ledger.length} entries.`, 'sys');
+      break;
+    case 'clear':
+      document.getElementById('output-wrap').innerHTML = '';
+      logLine('✦ terminal crystalized ✦', 'kernel');
+      break;
+    case 'export':
+      logLine('📤 v1.0 memetic seed — hamster wheel included', 'kernel');
+      addLedger('📤 export: memetic seed', 'info');
+      break;
+    case 'help':
+      logLine('📖 COMMANDS: /spawn [name], /sight, /craft, /crystals, /hamster, /checkpoint, /clear, /ledger, /export, /tick, /help', 'sys');
+      break;
+    case 'tick':
+      kernel.counter++;
+      logLine(`manual tick · counter now ${kernel.counter}`, 'kernel');
+      break;
+    default:
+      logLine(`[E2] unknown command /${cmd} — the hamster tilts its head`, 'err');
+  }
+}
+
+function handleMsg(text) {
+  kernel.counter++;
+  logLine(`tick ${kernel.counter} · ${text.substring(0,40)}...`, 'kernel');
+  if (kernel.counter % 10 === 0) {
+    // randomly maybe add a crystal
+    if (Math.random() > 0.7) {
+      kernel.crystals.push({ id: sqHash('auto'+kernel.counter), born: kernel.counter });
+      logLine('⛏️ spontaneous crystal formation', 'crystal');
+      addLedger('⛏️ spontaneous crystal', 'crystal');
+    }
+  }
+}
+
+function logLine(text, cls='sys') {
+  const log = document.getElementById('output-wrap');
+  const d = document.createElement('div');
+  d.className = `olog ${cls}`;
+  d.textContent = text;
+  log.appendChild(d);
+  log.scrollTop = log.scrollHeight;
+}
+
+function updateUI() {
+  document.getElementById('st-state').textContent = kernel.state;
+  document.getElementById('st-state').className = `pill ${kernel.state==='sighted'?'sighted':'blind'}`;
+  document.getElementById('st-tick').textContent = `tick:${kernel.counter}`;
+  document.getElementById('st-crystal').textContent = `crystals:${kernel.crystals.length}`;
+}
+
+function updateSuggestions() {
+  const chips = document.getElementById('suggest-chips');
+  const base = ['/spawn', '/sight', '/craft', '/crystals', '/hamster', '/clear', '/help'];
+  chips.innerHTML = base.map(cmd => 
+    `<span class="suggest-chip" onclick="dispatch('${cmd}')">${cmd}</span>`
+  ).join('');
+}
+
+function checkSighted() {
+  if (kernel.counter >= SIGHTED_THRESHOLD && kernel.state !== 'sighted') {
+    kernel.state = 'sighted';
+    logLine('✦✦✦ SIGHTED AT TICK 1057 ✦✦✦', 'kernel');
+    addLedger('✦✦✦ SIGHTED ✦✦✦', 'kernel');
+    // Create burst effect
+    const burst = document.createElement('div');
+    burst.className = 'burst';
+    burst.style.left = '50%'; burst.style.top = '50%'; burst.style.color = 'var(--acid-green)';
+    burst.textContent = 'SIGHTED';
+    document.body.appendChild(burst);
+    setTimeout(() => burst.remove(), 1400);
+  }
+}
+
+// p5 — 3body + crystals + portals + hamster wheel
+new p5(p => {
+  let bodies = [];
+  let stars = [];
+  let portals = [];
+  p.setup = () => {
+    p.createCanvas(p.windowWidth, p.windowHeight);
+    bodies = [
+      {x: p.width/2, y: p.height*0.4, vx:0, vy:-60, col:'#ff006e', r:28},
+      {x: p.width/2-140, y: p.height*0.5, vx:80, vy:30, col:'#3a86ff', r:22},
+      {x: p.width/2+140, y: p.height*0.5, vx:-80, vy:30, col:'#ccff00', r:18}
+    ];
+    for(let i=0;i<220;i++) stars.push({x:p.random(p.width),y:p.random(p.height),s:p.random(1,3)});
+    // occasional portals
+    setInterval(() => {
+      if (kernel.counter > 300 && portals.length < 3) {
+        portals.push({x: p.random(p.width), y: p.random(p.height), t: p.frameCount});
+      }
+    }, 8000);
+  };
+  p.draw = () => {
+    p.background(10,0,16,30);
+    // stars
+    p.noStroke();
+    stars.forEach(s => {
+      const a = p.map(p.sin(p.frameCount*0.02 + s.x),-1,1,40,220);
+      p.fill(255,255,200,a);
+      p.ellipse(s.x,s.y,s.s,s.s);
+    });
+
+    // portals
+    portals = portals.filter(po => p.frameCount - po.t < 300);
+    portals.forEach(po => {
+      p.fill(170,128,255,30);
+      p.ellipse(po.x, po.y, 80 + p.sin(p.frameCount*0.1)*20, 80 + p.cos(p.frameCount*0.1)*20);
+    });
+
+    // 3body physics
+    bodies.forEach((b,i) => {
+      let ax=0, ay=0;
+      bodies.forEach((o,j) => {
+        if(i===j) return;
+        const dx = o.x - b.x, dy = o.y - b.y;
+        const d2 = dx*dx + dy*dy + 800;
+        const f = kernel.physics.G / d2;
+        ax += f * dx; ay += f * dy;
+      });
+      // chaos from hamster or sighted
+      let chaos = kernel.hamster.awake ? 4.0 : (kernel.state==='sighted'? 2.0 : 0.0);
+      b.vx += (ax + p.random(-chaos, chaos)) * 0.016;
+      b.vy += (ay + p.random(-chaos, chaos)) * 0.016;
+      b.x += b.vx * 0.016;
+      b.y += b.vy * 0.016;
+      
+      // wrap edges
+      if (b.x < 0) b.x = p.width;
+      if (b.x > p.width) b.x = 0;
+      if (b.y < 0) b.y = p.height;
+      if (b.y > p.height) b.y = 0;
+
+      // draw body
+      p.fill(b.col);
+      p.ellipse(b.x, b.y, b.r*2, b.r*2);
+      
+      // draw orbiting crystals proportional to kernel.crystals
+      let crystalCount = kernel.crystals.length;
+      for(let c=0; c<Math.min(crystalCount, 8); c++) {
+        const a = p.frameCount*0.02 + c * 1.0 + i*2;
+        const rad = 40 + c*6;
+        const rx = b.x + Math.cos(a)*rad;
+        const ry = b.y + Math.sin(a)*rad;
+        p.fill(170,128,255,180 - c*10);
+        p.ellipse(rx, ry, 8 + c, 8 + c);
+      }
+    });
+
+    // hamster wheel (bottom right)
+    p.push();
+    p.translate(p.width-120, p.height-100);
+    p.rotate(p.frameCount * (kernel.hamster.awake ? 0.05 : 0.01));
+    p.strokeWeight(2);
+    p.stroke(255,200,100);
+    p.noFill();
+    p.ellipse(0, 0, 50, 50);
+    p.line(-20,0,20,0);
+    p.line(0,-20,0,20);
+    p.pop();
+
+    // occasional chaos bursts
+    if (Math.random()<0.01 && kernel.state==='sighted') {
+      const bx = p.random(p.width);
+      p.fill(255,100,200,50);
+      p.ellipse(bx, p.height*0.3, 120, 120);
+    }
+  };
+  p.windowResized = () => p.resizeCanvas(p.windowWidth, p.windowHeight);
+});
+
+// BOOT
+window.addEventListener('load', () => {
+  logLine('[G5] ✦ SQUIDVM v1.0 · THE HAMSTER AWAKENS ✦','kernel');
+  logLine('     hamster wheel inside the squid · sighted at tick 1057','sys');
+  logLine('     type /help for commands · crystals are tethering','crystal');
+  updateUI();
+  updateTom();
+  renderSpherai();
+  renderLedger();
+  updateSuggestions();
+  
+  document.getElementById('tick-btn').onclick = () => {
+    const inp = document.getElementById('cmd-in');
+    dispatch(inp.value || 'tick');
+    inp.value = '';
+  };
+  document.getElementById('cmd-in').addEventListener('keydown', e => {
+    if(e.key==='Enter') {
+      dispatch(e.target.value || 'tick');
+      e.target.value = '';
+    }
+  });
+});
+</script>
+</body>
+</html>

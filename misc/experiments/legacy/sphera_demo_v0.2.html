@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sphera Demo v0.2</title>
+  <style>
+    :root {
+      --bg: #081019;
+      --bg2: #0f1c29;
+      --panel: rgba(9, 20, 30, 0.88);
+      --panel-strong: rgba(14, 28, 40, 0.96);
+      --line: rgba(154, 204, 229, 0.16);
+      --text: #edf7ff;
+      --muted: #90a8ba;
+      --accent: #79e1be;
+      --accent2: #ffd873;
+      --danger: #ff9b96;
+      --shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      font-family: "Segoe UI", Arial, sans-serif;
+      background:
+        radial-gradient(circle at top, rgba(97, 167, 198, 0.18), transparent 35%),
+        radial-gradient(circle at bottom right, rgba(121, 225, 190, 0.12), transparent 28%),
+        linear-gradient(160deg, var(--bg), var(--bg2));
+    }
+
+    .shell {
+      max-width: 1520px;
+      margin: 0 auto;
+      padding: 28px;
+    }
+
+    .hero {
+      margin-bottom: 18px;
+    }
+
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: clamp(34px, 5vw, 58px);
+      line-height: 0.94;
+      letter-spacing: -1.8px;
+    }
+
+    .hero p {
+      margin: 0;
+      max-width: 860px;
+      color: var(--muted);
+      font-size: 17px;
+      line-height: 1.45;
+    }
+
+    .hero-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .pill {
+      padding: 8px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      color: var(--accent);
+      background: rgba(121, 225, 190, 0.08);
+      font-size: 12px;
+      letter-spacing: 0.4px;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 300px minmax(0, 1fr) 340px;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .panel-body {
+      padding: 18px;
+    }
+
+    .section-title {
+      margin: 0 0 14px;
+      color: var(--accent);
+      font-size: 12px;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+    }
+
+    .stack {
+      display: grid;
+      gap: 12px;
+    }
+
+    .module-btn,
+    .control-btn,
+    .tab-btn {
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text);
+      cursor: pointer;
+      transition: transform 120ms ease, border-color 120ms ease, background 120ms ease;
+    }
+
+    .module-btn:hover,
+    .module-btn.active,
+    .control-btn:hover,
+    .tab-btn:hover,
+    .tab-btn.active {
+      transform: translateY(-1px);
+      border-color: rgba(121, 225, 190, 0.45);
+      background: rgba(121, 225, 190, 0.08);
+    }
+
+    .module-btn {
+      width: 100%;
+      text-align: left;
+      padding: 14px;
+      border-radius: 15px;
+    }
+
+    .module-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .module-copy {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .viewer-top {
+      padding: 18px;
+      border-bottom: 1px solid var(--line);
+      background: var(--panel-strong);
+    }
+
+    .viewer-top h2 {
+      margin: 0 0 8px;
+      font-size: 28px;
+    }
+
+    .viewer-top p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.45;
+      max-width: 860px;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      border-radius: 999px;
+      padding: 10px 14px;
+      font-size: 13px;
+    }
+
+    .viewer-body {
+      padding: 16px;
+    }
+
+    .mode {
+      display: none;
+    }
+
+    .mode.active {
+      display: block;
+    }
+
+    .concept-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 320px;
+      gap: 16px;
+      align-items: start;
+    }
+
+    canvas {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background:
+        radial-gradient(circle at top, rgba(87, 151, 180, 0.12), transparent 28%),
+        linear-gradient(180deg, #071019, #0a1520);
+    }
+
+    .card {
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.02);
+      border-radius: 16px;
+      padding: 14px;
+    }
+
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 16px;
+    }
+
+    .card p,
+    .card li {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .card ul {
+      margin: 0;
+      padding-left: 18px;
+    }
+
+    .control-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .command-bar {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .command-input {
+      width: 100%;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text);
+      padding: 12px 14px;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .command-input::placeholder {
+      color: #7f95a7;
+    }
+
+    .flow-list {
+      display: grid;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .flow-step {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .flow-step strong {
+      display: block;
+      font-size: 12px;
+      margin-bottom: 4px;
+    }
+
+    .checkpoint-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .checkpoint {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .checkpoint-name {
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+
+    .checkpoint-copy {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .squid-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .squid-btn {
+      text-align: left;
+      border-radius: 12px;
+      padding: 10px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .squid-btn.active {
+      background: rgba(121, 225, 190, 0.10);
+      border-color: rgba(121, 225, 190, 0.45);
+    }
+
+    .squid-name {
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .squid-desc {
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.3;
+    }
+
+    .control-btn {
+      padding: 12px 10px;
+      border-radius: 14px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .primary {
+      background: linear-gradient(135deg, rgba(121, 225, 190, 0.2), rgba(255, 216, 115, 0.14));
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .stat {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px;
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .stat-label {
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+    }
+
+    .stat-value {
+      margin-top: 6px;
+      font-size: 24px;
+      font-weight: 700;
+    }
+
+    .terminal {
+      height: 240px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 12px;
+      background: #061019;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 12px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
+
+    .ok { color: var(--accent); }
+    .warn { color: var(--accent2); }
+    .err { color: var(--danger); }
+
+    .kv {
+      display: grid;
+      gap: 8px;
+    }
+
+    .kv-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .kv-key {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .kv-value {
+      font-size: 12px;
+      font-weight: 700;
+      text-align: right;
+    }
+
+    iframe {
+      width: 100%;
+      height: 820px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: #000;
+    }
+
+    .viewer-link {
+      color: var(--accent2);
+      text-decoration: none;
+      font-size: 13px;
+    }
+
+    .tiny {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    @media (max-width: 1240px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .concept-grid {
+        grid-template-columns: 1fr;
+      }
+
+      iframe {
+        height: 620px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <section class="hero">
+      <h1>Sphera Demo v0.2</h1>
+      <p>This branch keeps the same concept model, but adds a more interface-like shell around it: a command bar, named checkpoints, and a clearer story about moving from blind boot to stable memory.</p>
+      <div class="hero-row">
+        <div class="pill">Concept-first</div>
+        <div class="pill">Repo modules still available</div>
+        <div class="pill">Command bar</div>
+        <div class="pill">Named checkpoints</div>
+        <div class="pill">No build step</div>
+      </div>
+    </section>
+
+    <div class="layout">
+      <aside class="panel">
+        <div class="panel-body">
+          <div class="section-title">Repo Modules</div>
+          <div class="stack" id="moduleList"></div>
+        </div>
+      </aside>
+
+      <main class="panel">
+        <div class="viewer-top">
+          <h2>Understand The System</h2>
+          <p id="viewerDescription">The concept tab now behaves more like a lightweight operating surface: you can issue commands, create checkpoints, and watch state move from session to persistence. The raw repo prototypes are still available in the modules tab.</p>
+          <div class="tabs">
+            <button class="tab-btn active" type="button" data-mode="concept">Concept Demo</button>
+            <button class="tab-btn" type="button" data-mode="modules">Repo Modules</button>
+          </div>
+        </div>
+
+        <div class="viewer-body">
+          <section class="mode active" id="mode-concept">
+            <div class="concept-grid">
+              <div class="stack">
+                <canvas id="conceptCanvas" width="900" height="620"></canvas>
+                <div class="card">
+                  <h3>What you’re seeing</h3>
+                  <ul>
+                    <li>The left cluster is <strong>Session</strong>: volatile thoughts and recent events.</li>
+                    <li>The middle ring is <strong>Persistent</strong>: promoted memories that survive resets.</li>
+                    <li>The right vault is <strong>Vault</strong>: a small high-sensitivity store.</li>
+                    <li>The top orbiting nodes are <strong>Spherai</strong>: specialized modules spawned to handle a role.</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="stack">
+                <div class="card">
+                  <h3>Controls</h3>
+                  <div class="control-row">
+                    <button class="control-btn primary" id="bootBtn" type="button">Boot</button>
+                    <button class="control-btn" id="pulseBtn" type="button">Add Session Event</button>
+                    <button class="control-btn" id="spawnBtn" type="button">Spawn Spherai</button>
+                    <button class="control-btn" id="persistBtn" type="button">Promote To Persistent</button>
+                    <button class="control-btn" id="vaultBtn" type="button">Move To Vault</button>
+                    <button class="control-btn" id="resetBtn" type="button">Reset Session</button>
+                  </div>
+                  <div class="command-bar">
+                    <input class="command-input" id="commandInput" type="text" placeholder='Try /boot, /spawn oracle, /checkpoint "First anchor", /home'>
+                    <button class="control-btn primary" id="runCommandBtn" type="button">Run</button>
+                  </div>
+                </div>
+
+                <div class="card">
+                  <h3>Interpretation</h3>
+                  <p>The repo describes Sphera as a modular, voice-forward memory framework around an LLM bridge. This demo compresses that idea into a single visual loop: activity begins in session, useful things get promoted, and specialized modules can be spawned to work on specific roles.</p>
+                </div>
+
+                <div class="card">
+                  <h3>Squid Modes</h3>
+                  <p>Borrowed from the `A.alpha.1` registry: each mode now pushes the concept demo toward a different feel instead of only naming a vibe.</p>
+                  <div class="squid-grid" id="squidGrid"></div>
+                </div>
+
+                <div class="card">
+                  <h3>Command Flow</h3>
+                  <div class="flow-list">
+                    <div class="flow-step">
+                      <strong>/boot</strong>
+                      Blind -> Sighted, creates an initial working session.
+                    </div>
+                    <div class="flow-step">
+                      <strong>/spawn [role]</strong>
+                      Creates a Spherai specialist orbiting the system.
+                    </div>
+                    <div class="flow-step">
+                      <strong>/checkpoint [name]</strong>
+                      Captures the current state as a named moment.
+                    </div>
+                    <div class="flow-step">
+                      <strong>/home</strong>
+                      Returns focus to the concept model without destroying persistent state.
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="mode" id="mode-modules">
+            <div class="stack">
+              <div class="card">
+                <h3 id="moduleTitle">A.alpha.1</h3>
+                <p id="moduleDesc">The richest local prototype: React + canvas + browser audio + lasso interaction.</p>
+                <a class="viewer-link" id="openModuleLink" href="#" target="_blank" rel="noreferrer">Open this module directly</a>
+              </div>
+              <iframe id="moduleFrame" title="Sphera module viewer"></iframe>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <aside class="panel">
+        <div class="panel-body stack">
+          <div>
+            <div class="section-title">State Snapshot</div>
+            <div class="stat-grid">
+              <div class="stat">
+                <div class="stat-label">Boot State</div>
+                <div class="stat-value" id="bootState">Blind</div>
+              </div>
+              <div class="stat">
+                <div class="stat-label">Session Items</div>
+                <div class="stat-value" id="sessionCount">0</div>
+              </div>
+              <div class="stat">
+                <div class="stat-label">Persistent</div>
+                <div class="stat-value" id="persistentCount">0</div>
+              </div>
+              <div class="stat">
+                <div class="stat-label">Spherai</div>
+                <div class="stat-value" id="spheraiCount">0</div>
+              </div>
+              <div class="stat">
+                <div class="stat-label">Checkpoints</div>
+                <div class="stat-value" id="checkpointCount">0</div>
+              </div>
+              <div class="stat">
+                <div class="stat-label">Focus</div>
+                <div class="stat-value" id="focusState" style="font-size:15px;">Home</div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="section-title">Boot Log</div>
+            <div class="terminal" id="terminal"></div>
+          </div>
+
+          <div>
+            <div class="section-title">Repo-Backed Terms</div>
+            <div class="kv" id="details"></div>
+          </div>
+
+          <div>
+            <div class="section-title">Checkpoints</div>
+            <div class="checkpoint-list" id="checkpointList"></div>
+          </div>
+
+          <div>
+            <div class="section-title">Open Locally</div>
+            <div class="tiny">From WSL: <code>explorer.exe "$(wslpath -w ./sphera_demo.html)"</code></div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const modules = [
+      {
+        title: "A.alpha.1",
+        path: "modules/spherai/A.alpha.1.html",
+        desc: "The richest local prototype: React + canvas + browser audio + lasso interaction."
+      },
+      {
+        title: "Sphera Pixel",
+        path: "modules/spherai/sphera.pixel.html",
+        desc: "Plain HTML/canvas supersphere with temperature, damping, gravity, and magnetization graph."
+      },
+      {
+        title: "Preview",
+        path: "modules/spherai/preview.html",
+        desc: "Compact manifold-wave visualizer with shell/ring/tile simulation logic."
+      },
+      {
+        title: "Kernel Demo",
+        path: "root/ledger.determinstic.kernel.html",
+        desc: "Deterministic kernel playground for boot, step, unroll, and clone operations."
+      },
+      {
+        title: "Prime Field",
+        path: "modules/spherai/preview.2.html",
+        desc: "Fullscreen particle field with click-burst attraction and prime-state transitions."
+      }
+    ];
+
+    const repoTerms = [
+      ["Session", "Volatile current thread"],
+      ["Persistent", "JSON graph that survives resets"],
+      ["Vault", "Encrypted/high-sensitivity store"],
+      ["Spherai", "Specialized modular agent threads"],
+      ["Boot Commands", "/spawn, /sight, /home, /checkpoint"]
+    ];
+
+    const squidModes = [
+      { id: "S1", label: "hyperlattice", hue: 220, desc: "cool lattice bias, denser session orbit" },
+      { id: "S2", label: "supersphere", hue: 270, desc: "balanced field, default shell" },
+      { id: "S3", label: "manifold", hue: 180, desc: "faster wave drift and brighter motion" },
+      { id: "S4", label: "vamptracker", hue: 0, desc: "hot vault emphasis, darker tension" },
+      { id: "S5", label: "genesis.squid", hue: 60, desc: "origin glow, steady promotion path" }
+    ];
+
+    const state = {
+      booted: false,
+      session: [],
+      persistent: [],
+      vault: [],
+      spherai: [],
+      checkpoints: [],
+      focus: "Home",
+      activeSquid: "S5",
+      nextId: 1
+    };
+
+    const moduleList = document.getElementById("moduleList");
+    const moduleFrame = document.getElementById("moduleFrame");
+    const moduleTitle = document.getElementById("moduleTitle");
+    const moduleDesc = document.getElementById("moduleDesc");
+    const openModuleLink = document.getElementById("openModuleLink");
+    const terminal = document.getElementById("terminal");
+    const details = document.getElementById("details");
+    const checkpointList = document.getElementById("checkpointList");
+    const squidGrid = document.getElementById("squidGrid");
+    const canvas = document.getElementById("conceptCanvas");
+    const ctx = canvas.getContext("2d");
+
+    let activeModule = 0;
+    let audioCtx = null;
+
+    function initAudio() {
+      const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextCtor) return null;
+      if (!audioCtx) audioCtx = new AudioContextCtor();
+      return audioCtx;
+    }
+
+    function blip(freq, duration) {
+      const ac = initAudio();
+      if (!ac) return;
+      const now = ac.currentTime;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.05, now + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    function logLine(message, cls) {
+      const line = document.createElement("div");
+      if (cls) line.className = cls;
+      line.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+      terminal.appendChild(line);
+      terminal.scrollTop = terminal.scrollHeight;
+    }
+
+    function updateStats() {
+      document.getElementById("bootState").textContent = state.booted ? "Sighted" : "Blind";
+      document.getElementById("sessionCount").textContent = state.session.length;
+      document.getElementById("persistentCount").textContent = state.persistent.length;
+      document.getElementById("spheraiCount").textContent = state.spherai.length;
+      document.getElementById("checkpointCount").textContent = state.checkpoints.length;
+      document.getElementById("focusState").textContent = state.focus;
+    }
+
+    function renderDetails() {
+      details.innerHTML = "";
+      repoTerms.forEach(([key, value]) => {
+        const row = document.createElement("div");
+        row.className = "kv-row";
+        row.innerHTML = `<div class="kv-key">${key}</div><div class="kv-value">${value}</div>`;
+        details.appendChild(row);
+      });
+    }
+
+    function renderCheckpoints() {
+      checkpointList.innerHTML = "";
+      if (!state.checkpoints.length) {
+        const empty = document.createElement("div");
+        empty.className = "checkpoint";
+        empty.innerHTML = '<div class="checkpoint-name">No checkpoints yet</div><div class="checkpoint-copy">Use /checkpoint or the controls first.</div>';
+        checkpointList.appendChild(empty);
+        return;
+      }
+
+      state.checkpoints.slice().reverse().forEach((checkpoint) => {
+        const item = document.createElement("div");
+        item.className = "checkpoint";
+        item.innerHTML = `<div class="checkpoint-name">${checkpoint.name}</div><div class="checkpoint-copy">Session ${checkpoint.session} | Persistent ${checkpoint.persistent} | Spherai ${checkpoint.spherai}</div>`;
+        checkpointList.appendChild(item);
+      });
+    }
+
+    function renderSquidModes() {
+      squidGrid.innerHTML = "";
+      squidModes.forEach((mode) => {
+        const button = document.createElement("button");
+        button.className = "squid-btn" + (state.activeSquid === mode.id ? " active" : "");
+        button.innerHTML = `<div class="squid-name">${mode.id} · ${mode.label}</div><div class="squid-desc">${mode.desc}</div>`;
+        button.addEventListener("click", () => setSquidMode(mode.id));
+        squidGrid.appendChild(button);
+      });
+    }
+
+    function currentSquidMode() {
+      return squidModes.find((mode) => mode.id === state.activeSquid) || squidModes[4];
+    }
+
+    function createMemory(kind) {
+      const mode = currentSquidMode();
+      return {
+        id: state.nextId++,
+        kind,
+        x: 0,
+        y: 0,
+        vx: (Math.random() - 0.5) * 0.5,
+        vy: (Math.random() - 0.5) * 0.5,
+        hue: kind === "session" ? (190 + mode.hue * 0.18) % 360 : kind === "persistent" ? (55 + mode.hue * 0.12) % 360 : (330 + mode.hue * 0.08) % 360
+      };
+    }
+
+    function boot() {
+      if (state.booted) {
+        logLine("Boot skipped; system already sighted.", "warn");
+        return;
+      }
+      state.booted = true;
+      state.focus = "Kernel";
+      for (let i = 0; i < 4; i++) {
+        state.session.push(createMemory("session"));
+      }
+      logLine("initialize_nos()", "ok");
+      setTimeout(() => logLine("load_static_library()", "ok"), 140);
+      setTimeout(() => logLine("Session channel active.", "ok"), 280);
+      setTimeout(() => logLine("Persistent pathway available.", "ok"), 420);
+      state.checkpoints.push({
+        name: "Boot Threshold",
+        session: state.session.length,
+        persistent: state.persistent.length,
+        spherai: state.spherai.length
+      });
+      blip(261.63, 0.24);
+      setTimeout(() => blip(329.63, 0.24), 80);
+      setTimeout(() => blip(392.0, 0.28), 160);
+      updateStats();
+      renderCheckpoints();
+      renderSquidModes();
+    }
+
+    function addSessionEvent() {
+      if (!state.booted) {
+        logLine("Cannot add session event before boot.", "err");
+        return;
+      }
+      state.session.push(createMemory("session"));
+      state.focus = "Session";
+      logLine("New session event added.", "ok");
+      blip(290, 0.18);
+      updateStats();
+    }
+
+    function spawnSpherai(customRole) {
+      if (!state.booted) {
+        logLine("Cannot spawn Spherai before boot.", "err");
+        return;
+      }
+      const rolePool = ["Oracle", "Archivist", "Guide", "Scout", "Caretaker"];
+      const role = customRole || rolePool[state.spherai.length % rolePool.length];
+      state.spherai.push({
+        id: state.nextId++,
+        role,
+        angle: Math.random() * Math.PI * 2,
+        radius: 90 + Math.random() * 28
+      });
+      state.focus = role;
+      logLine(`Spawned Spherai role: ${role}.`, "ok");
+      blip(440, 0.2);
+      updateStats();
+    }
+
+    function promotePersistent() {
+      if (!state.session.length) {
+        logLine("No session item available to promote.", "warn");
+        return;
+      }
+      const item = state.session.shift();
+      item.kind = "persistent";
+      item.hue = 55;
+      state.persistent.push(item);
+      state.focus = "Persistent";
+      logLine(`Promoted item ${item.id} to Persistent.`, "ok");
+      blip(523.25, 0.22);
+      updateStats();
+    }
+
+    function moveVault() {
+      if (!state.persistent.length) {
+        logLine("No persistent item available for Vault.", "warn");
+        return;
+      }
+      const item = state.persistent.shift();
+      item.kind = "vault";
+      item.hue = 330;
+      state.vault.push(item);
+      state.focus = "Vault";
+      logLine(`Moved item ${item.id} into Vault.`, "ok");
+      blip(659.25, 0.28);
+      updateStats();
+    }
+
+    function resetSession() {
+      state.session = [];
+      state.focus = "Home";
+      logLine("Session reset; persistent items remain.", "warn");
+      blip(196.0, 0.18);
+      updateStats();
+    }
+
+    function checkpoint(name) {
+      const label = name || `Checkpoint ${state.checkpoints.length + 1}`;
+      state.checkpoints.push({
+        name: label,
+        session: state.session.length,
+        persistent: state.persistent.length,
+        spherai: state.spherai.length
+      });
+      logLine(`Checkpoint saved: ${label}.`, "ok");
+      blip(587.33, 0.18);
+      renderCheckpoints();
+      updateStats();
+    }
+
+    function setSquidMode(id) {
+      state.activeSquid = id;
+      const mode = currentSquidMode();
+      state.focus = mode.label;
+      [...state.session, ...state.persistent, ...state.vault].forEach((item) => {
+        item.hue = item.kind === "session"
+          ? (190 + mode.hue * 0.18) % 360
+          : item.kind === "persistent"
+            ? (55 + mode.hue * 0.12) % 360
+            : (330 + mode.hue * 0.08) % 360;
+      });
+      logLine(`SQUID mode engaged: ${mode.id} · ${mode.label}.`, "ok");
+      blip(320 + mode.hue, 0.16);
+      renderSquidModes();
+      updateStats();
+    }
+
+    function goHome() {
+      state.focus = "Home";
+      setMode("concept");
+      logLine("Focus returned to /home.", "warn");
+      updateStats();
+    }
+
+    function runCommand() {
+      const input = document.getElementById("commandInput");
+      const raw = input.value.trim();
+      if (!raw) return;
+      logLine(`Command received: ${raw}`, "warn");
+
+      if (raw === "/boot") {
+        boot();
+      } else if (raw === "/pulse") {
+        addSessionEvent();
+      } else if (raw === "/persist") {
+        promotePersistent();
+      } else if (raw === "/vault") {
+        moveVault();
+      } else if (raw === "/reset") {
+        resetSession();
+      } else if (raw === "/home") {
+        goHome();
+      } else if (raw.startsWith("/spawn")) {
+        const role = raw.replace("/spawn", "").trim();
+        spawnSpherai(role ? role.replace(/^["']|["']$/g, "") : undefined);
+      } else if (raw.startsWith("/checkpoint")) {
+        const name = raw.replace("/checkpoint", "").trim().replace(/^["']|["']$/g, "");
+        checkpoint(name);
+      } else if (raw.startsWith("/squid")) {
+        const id = raw.replace("/squid", "").trim().toUpperCase();
+        if (squidModes.some((mode) => mode.id === id)) setSquidMode(id);
+        else logLine("Unknown squid mode. Try /squid S1 through /squid S5.", "err");
+      } else {
+        logLine("Unknown command. Try /boot, /spawn oracle, /checkpoint \"First anchor\", /squid S3, /home.", "err");
+      }
+
+      input.value = "";
+    }
+
+    function drawLabel(text, x, y, align) {
+      ctx.fillStyle = "#edf7ff";
+      ctx.font = "700 18px Segoe UI";
+      ctx.textAlign = align || "center";
+      ctx.fillText(text, x, y);
+    }
+
+    function drawSub(text, x, y, align) {
+      ctx.fillStyle = "#90a8ba";
+      ctx.font = "12px Segoe UI";
+      ctx.textAlign = align || "center";
+      ctx.fillText(text, x, y);
+    }
+
+    function renderConcept() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const mode = currentSquidMode();
+
+      const sessionCenter = { x: 190, y: 320 };
+      const persistentCenter = { x: 465, y: 320 };
+      const vaultCenter = { x: 740, y: 320 };
+      const spheraiCenter = { x: 465, y: 150 };
+
+      const wash = ctx.createRadialGradient(465, 280, 0, 465, 310, 420);
+      wash.addColorStop(0, `hsla(${mode.hue}, 70%, 16%, 0.34)`);
+      wash.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = wash;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = "rgba(154, 204, 229, 0.12)";
+      ctx.lineWidth = 2;
+
+      [[sessionCenter, persistentCenter], [persistentCenter, vaultCenter]].forEach(([a, b]) => {
+        ctx.beginPath();
+        ctx.moveTo(a.x + 72, a.y);
+        ctx.lineTo(b.x - 72, b.y);
+        ctx.stroke();
+      });
+
+      function ring(center, radius, fill, stroke) {
+        ctx.beginPath();
+        ctx.arc(center.x, center.y, radius, 0, Math.PI * 2);
+        ctx.fillStyle = fill;
+        ctx.fill();
+        ctx.strokeStyle = stroke;
+        ctx.stroke();
+      }
+
+      ring(sessionCenter, mode.id === "S1" ? 96 : 88, `hsla(${(190 + mode.hue * 0.18) % 360}, 70%, 18%, 0.18)`, `hsla(${(190 + mode.hue * 0.18) % 360}, 80%, 72%, 0.35)`);
+      ring(persistentCenter, mode.id === "S3" ? 106 : 98, `hsla(${(55 + mode.hue * 0.12) % 360}, 80%, 18%, 0.12)`, `hsla(${(55 + mode.hue * 0.12) % 360}, 80%, 70%, 0.35)`);
+      ctx.beginPath();
+      ctx.roundRect(vaultCenter.x - 82, vaultCenter.y - 68, 164, 136, 22);
+      ctx.fillStyle = `hsla(${mode.id === "S4" ? 0 : 330}, 75%, 18%, ${mode.id === "S4" ? 0.20 : 0.08})`;
+      ctx.fill();
+      ctx.strokeStyle = `hsla(${mode.id === "S4" ? 0 : 330}, 85%, 72%, 0.4)`;
+      ctx.stroke();
+
+      drawLabel("Session", sessionCenter.x, 210);
+      drawSub("volatile current thread", sessionCenter.x, 230);
+      drawLabel("Persistent", persistentCenter.x, 205);
+      drawSub("survives resets", persistentCenter.x, 225);
+      drawLabel("Vault", vaultCenter.x, 205);
+      drawSub("sensitive store", vaultCenter.x, 225);
+      drawLabel("Spherai", spheraiCenter.x, 58);
+      drawSub("specialized modules", spheraiCenter.x, 78);
+
+      state.session.forEach((item, index) => {
+        const spinRate = mode.id === "S3" ? 0.00055 : 0.0003;
+        const angle = (index / Math.max(1, state.session.length)) * Math.PI * 2 + performance.now() * spinRate;
+        const spread = mode.id === "S1" ? 52 : 42;
+        item.x = sessionCenter.x + Math.cos(angle) * spread;
+        item.y = sessionCenter.y + Math.sin(angle) * (mode.id === "S1" ? 22 : 30);
+        drawNode(item);
+      });
+
+      state.persistent.forEach((item, index) => {
+        const angle = (index / Math.max(1, state.persistent.length)) * Math.PI * 2 - performance.now() * 0.0002;
+        item.x = persistentCenter.x + Math.cos(angle) * 55;
+        item.y = persistentCenter.y + Math.sin(angle) * 42;
+        drawNode(item);
+      });
+
+      state.vault.forEach((item, index) => {
+        const cols = 3;
+        const cellX = index % cols;
+        const cellY = Math.floor(index / cols);
+        item.x = vaultCenter.x - 38 + cellX * 38;
+        item.y = vaultCenter.y - 24 + cellY * 30;
+        drawNode(item);
+      });
+
+      state.spherai.forEach((node, index) => {
+        node.angle += (mode.id === "S3" ? 0.006 : 0.004) + index * 0.00008;
+        const x = spheraiCenter.x + Math.cos(node.angle) * node.radius;
+        const y = spheraiCenter.y + Math.sin(node.angle) * 26;
+        ctx.beginPath();
+        ctx.arc(x, y, 18, 0, Math.PI * 2);
+        ctx.fillStyle = `hsla(${mode.hue}, 80%, 60%, 0.2)`;
+        ctx.fill();
+        ctx.strokeStyle = `hsla(${mode.hue}, 80%, 72%, 0.55)`;
+        ctx.stroke();
+        ctx.fillStyle = "#edf7ff";
+        ctx.font = "11px Segoe UI";
+        ctx.textAlign = "center";
+        ctx.fillText(node.role, x, y + 4);
+      });
+
+      requestAnimationFrame(renderConcept);
+    }
+
+    function drawNode(item) {
+      ctx.beginPath();
+      ctx.arc(item.x, item.y, 10, 0, Math.PI * 2);
+      ctx.fillStyle = `hsla(${item.hue}, 82%, 65%, 0.9)`;
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,0.35)";
+      ctx.stroke();
+    }
+
+    function renderModuleList() {
+      moduleList.innerHTML = "";
+      modules.forEach((mod, index) => {
+        const button = document.createElement("button");
+        button.className = "module-btn" + (index === activeModule ? " active" : "");
+        button.innerHTML = `<div class="module-title">${mod.title}</div><div class="module-copy">${mod.desc}</div>`;
+        button.addEventListener("click", () => selectModule(index));
+        moduleList.appendChild(button);
+      });
+    }
+
+    function selectModule(index) {
+      activeModule = index;
+      const mod = modules[index];
+      moduleTitle.textContent = mod.title;
+      moduleDesc.textContent = mod.desc;
+      moduleFrame.src = mod.path;
+      openModuleLink.href = mod.path;
+      renderModuleList();
+      logLine(`Mounted repo module: ${mod.title}.`, "ok");
+    }
+
+    function setMode(mode) {
+      document.querySelectorAll(".mode").forEach((el) => {
+        el.classList.toggle("active", el.id === `mode-${mode}`);
+      });
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.mode === mode);
+      });
+    }
+
+    document.getElementById("bootBtn").addEventListener("click", boot);
+    document.getElementById("pulseBtn").addEventListener("click", addSessionEvent);
+    document.getElementById("spawnBtn").addEventListener("click", spawnSpherai);
+    document.getElementById("persistBtn").addEventListener("click", promotePersistent);
+    document.getElementById("vaultBtn").addEventListener("click", moveVault);
+    document.getElementById("resetBtn").addEventListener("click", resetSession);
+    document.getElementById("runCommandBtn").addEventListener("click", runCommand);
+    document.getElementById("commandInput").addEventListener("keydown", (event) => {
+      if (event.key === "Enter") runCommand();
+    });
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => setMode(btn.dataset.mode));
+    });
+
+    renderDetails();
+    renderSquidModes();
+    renderModuleList();
+    selectModule(0);
+    updateStats();
+    renderCheckpoints();
+    logLine("Concept demo ready.", "ok");
+    logLine("Boot the system, then push events through Session -> Persistent -> Vault.", "warn");
+    logLine("v0.2 adds /spawn, /checkpoint, /squid, and /home as first-class actions.", "warn");
+    renderConcept();
+  </script>
+</body>
+</html>

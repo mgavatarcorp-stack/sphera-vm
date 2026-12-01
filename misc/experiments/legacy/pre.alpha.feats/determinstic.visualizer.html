@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SQDVM — Self Contained Kernel</title>
+
+<!--
+╔══════════════════════════════════════════════════════════════╗
+║                SQDVM MICRO BOOTSTRAP v1.1                   ║
+║           (LLM-Portable Deterministic Semantic VM)          ║
+╚══════════════════════════════════════════════════════════════╝
+
+0. EXECUTION CONTRACT
+One global deterministic semantic field.
+Tokens = particles.
+Mass accumulates via mention.
+Edges accumulate via co-occurrence.
+Squishes = bias overlays (no duplication).
+Clones fork deterministically.
+Glyphs serialize full state.
+
+All state transitions are deterministic functions of:
+(SEED, previous state, ordered inputs)
+
+1. REGISTERS
+SEED        : uint32 constant
+ENTROPY     : uint32 evolving
+TICK        : uint64
+
+2. FIELD STRUCTURES
+NODES       : token → Sphere { mass, pos[3], vel[3], entropy_weight }
+EDGES       : (token_a,token_b) → weight
+SQUISHES    : list of { name, entropy_bias }
+RECENT      : FIFO window (max 5)
+
+3. PRNG (XORSHIFT32)
+ENTROPY ^= ENTROPY << 13
+ENTROPY ^= ENTROPY >> 17
+ENTROPY ^= ENTROPY << 5
+ENTROPY &= 0xffffffff
+
+4. TOKEN INJECTION
+INJECT(text) → split → STEP_TOKEN(t)
+
+STEP_TOKEN:
+- TICK++
+- RAND()
+- Create sphere if new
+- Increment mass if existing
+- Update co-occurrence edges
+- Update RECENT window
+
+5. FIELD DYNAMICS
+Stable sorted pair iteration
+Gravity = (m1*m2)/(dist^2) * BIAS_OVERLAP
+
+6. SQUISH
+Overlay bias only.
+WEIGHT = deterministic hash(name|token)
+BIAS_OVERLAP accumulates wa*wb across squishes.
+
+7. ENTROPIC INTERFERENCE
+ENTROPY += entropy_bias of each squish
+
+8. CLONE
+Deep copy state
+Child.SEED = ENTROPY ^ (SEED<<5)
+
+9. GLYPH
+Full snapshot serialization required for exact restore.
+
+10. COMMAND PROTOCOL
+INIT <seed>
+INJECT <text>
+FIELD_STEP
+ENTROPY_STEP
+CREATE_SQUISH <name>
+CLONE
+GLYPH
+REHYDRATE <glyph>
+
+Else: treat message as INJECT.
+Determinism required.
+-->
+
+<style>
+body { background:#0b0b14; color:#ccc; font-family:monospace; margin:0; }
+#controls { padding:10px; border-bottom:1px solid #333; }
+#log { height:180px; overflow:auto; border-top:1px solid #333; padding:8px; font-size:12px; background:#080812;}
+input, button { background:#111; color:#ccc; border:1px solid #444; padding:4px; }
+button { cursor:pointer; }
+canvas { display:block; }
+</style>
+</head>
+<body>
+
+<div id="controls">
+<input id="cmd" placeholder="Enter command or text..." style="width:60%;">
+<button onclick="exec()">Run</button>
+<button onclick="exportGlyph()">Glyph</button>
+<button onclick="cloneKernel()">Clone</button>
+<span id="status"></span>
+</div>
+
+<canvas id="canvas" height="400"></canvas>
+<div id="log"></div>
+
+<script>
+class SQDVM {
+    constructor(seed=0xdeadbeef){
+        this.SEED = seed >>> 0;
+        this.ENTROPY = this.SEED;
+        this.TICK = 0;
+        this.NODES = {};
+        this.EDGES = {};
+        this.SQUISHES = [];
+        this.RECENT = [];
+    }
+
+    rand(){
+        this.ENTROPY ^= this.ENTROPY << 13;
+        this.ENTROPY ^= this.ENTROPY >>> 17;
+        this.ENTROPY ^= this.ENTROPY << 5;
+        this.ENTROPY >>>= 0;
+        return this.ENTROPY;
+    }
+
+    hash32(str){
+        let h = 5381;
+        for(let i=0;i<str.length;i++)
+            h = ((h<<5)+h) + str.charCodeAt(i);
+        return h>>>0;
+    }
+
+    hash3d(token){
+        let h = this.hash32(token) ^ this.ENTROPY;
+        return [
+            Math.sin(h*0.01)*8,
+            Math.cos(h*0.012)*8,
+            Math.sin(h*0.013+1)*8
+        ];
+    }
+
+    inject(text){
+        let tokens = text.split(/[^\w\u4e00-\u9fa5]+/).filter(Boolean);
+        tokens.forEach(t=>this.stepToken(t));
+    }
+
+    stepToken(t){
+        this.TICK++;
+        this.rand();
+
+        if(!this.NODES[t]){
+            this.NODES[t] = {
+                mass:1,
+                pos:this.hash3d(t),
+                vel:[0,0,0],
+                entropy_weight:1
+            };
+        } else {
+            this.NODES[t].mass++;
+            this.NODES[t].entropy_weight += (this.rand()%3)+1;
+        }
+
+        this.RECENT.forEach(r=>{
+            let k1 = t+"|"+r;
+            let k2 = r+"|"+t;
+            this.EDGES[k1]=(this.EDGES[k1]||0)+1;
+            this.EDGES[k2]=(this.EDGES[k2]||0)+1;
+        });
+
+        this.RECENT.push(t);
+        if(this.RECENT.length>5) this.RECENT.shift();
+
+        appendLog("INJECT "+t);
+    }
+
+    weight(squish, token){
+        let h = this.hash32(squish.name+"|"+token)&0xffff;
+        return 1 + (h/32768);
+    }
+
+    biasOverlap(a,b){
+        let total = 1;
+        this.SQUISHES.forEach(S=>{
+            total += this.weight(S,a)*this.weight(S,b);
+        });
+        return total;
+    }
+
+    gravity(a,b){
+        let A=this.NODES[a], B=this.NODES[b];
+        let dx=B.pos[0]-A.pos[0];
+        let dy=B.pos[1]-A.pos[1];
+        let dz=B.pos[2]-A.pos[2];
+        let dist=Math.sqrt(dx*dx+dy*dy+dz*dz)+1e-4;
+        let base=(A.mass*B.mass)/(dist*dist);
+        return base*this.biasOverlap(a,b);
+    }
+
+    fieldStep(){
+        let keys=Object.keys(this.NODES).sort();
+        for(let i=0;i<keys.length;i++){
+            for(let j=i+1;j<keys.length;j++){
+                let a=keys[i], b=keys[j];
+                let g=this.gravity(a,b);
+                let A=this.NODES[a], B=this.NODES[b];
+                let dx=B.pos[0]-A.pos[0];
+                let dy=B.pos[1]-A.pos[1];
+                let dz=B.pos[2]-A.pos[2];
+                let dist=Math.sqrt(dx*dx+dy*dy+dz*dz)+1e-4;
+                let dir=[dx/dist,dy/dist,dz/dist];
+                for(let k=0;k<3;k++){
+                    A.vel[k]+=dir[k]*g*0.001;
+                    B.vel[k]-=dir[k]*g*0.001;
+                }
+            }
+        }
+        keys.forEach(k=>{
+            let n=this.NODES[k];
+            for(let i=0;i<3;i++){
+                n.pos[i]+=n.vel[i];
+                n.vel[i]*=0.98;
+            }
+        });
+        appendLog("FIELD_STEP");
+    }
+
+    createSquish(name){
+        this.SQUISHES.push({
+            name:name,
+            entropy_bias:this.rand()%1000
+        });
+        appendLog("CREATE_SQUISH "+name);
+    }
+
+    clone(){
+        let child=new SQDVM((this.ENTROPY^(this.SEED<<5))>>>0);
+        child.NODES=JSON.parse(JSON.stringify(this.NODES));
+        child.EDGES=JSON.parse(JSON.stringify(this.EDGES));
+        child.SQUISHES=JSON.parse(JSON.stringify(this.SQUISHES));
+        child.RECENT=[...this.RECENT];
+        appendLog("CLONE");
+        return child;
+    }
+
+    exportGlyph(){
+        let state = JSON.stringify({
+            SEED:this.SEED,
+            ENTROPY:this.ENTROPY,
+            TICK:this.TICK,
+            NODES:this.NODES,
+            EDGES:this.EDGES,
+            SQUISHES:this.SQUISHES,
+            RECENT:this.RECENT
+        });
+        return btoa(state);
+    }
+
+    rehydrate(glyph){
+        let data=JSON.parse(atob(glyph));
+        Object.assign(this,data);
+        appendLog("REHYDRATE");
+    }
+}
+
+let kernel=new SQDVM();
+let canvas=document.getElementById("canvas");
+let ctx=canvas.getContext("2d");
+
+function draw(){
+    ctx.fillStyle="#0b0b14";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    Object.keys(kernel.NODES).forEach(k=>{
+        let n=kernel.NODES[k];
+        let x=canvas.width/2+n.pos[0]*15;
+        let y=canvas.height/2+n.pos[1]*15;
+        let r=2+Math.log(n.mass+1)*2;
+        ctx.fillStyle=`hsl(${kernel.hash32(k)%360},70%,60%)`;
+        ctx.beginPath();
+        ctx.arc(x,y,r,0,Math.PI*2);
+        ctx.fill();
+    });
+    document.getElementById("status").innerText=
+        ` tick:${kernel.TICK} nodes:${Object.keys(kernel.NODES).length}`;
+    requestAnimationFrame(draw);
+}
+draw();
+
+function exec(){
+    let input=document.getElementById("cmd").value.trim();
+    if(!input) return;
+
+    if(input.startsWith("INIT")){
+        let seed=parseInt(input.split(" ")[1]);
+        kernel=new SQDVM(seed);
+    } else if(input.startsWith("FIELD_STEP")){
+        kernel.fieldStep();
+    } else if(input.startsWith("CREATE_SQUISH")){
+        kernel.createSquish(input.split(" ")[1]);
+    } else if(input.startsWith("INJECT")){
+        kernel.inject(input.slice(7));
+    } else {
+        kernel.inject(input);
+    }
+    document.getElementById("cmd").value="";
+}
+
+function exportGlyph(){
+    let g=kernel.exportGlyph();
+    appendLog("GLYPH "+g.slice(0,60)+"...");
+}
+
+function cloneKernel(){
+    kernel=kernel.clone();
+}
+
+function appendLog(text){
+    let log=document.getElementById("log");
+    log.innerHTML+=text+"<br>";
+    log.scrollTop=log.scrollHeight;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,83 @@
+class SquidVM {
+  constructor(seed, deltas = []) {
+    this.seed = seed;
+    this.state = this.genesis(seed);
+    this.ledger = [];
+    this.prevHash = this.hash(seed);
+
+    deltas.forEach(d => this.transform(d));
+  }
+
+  genesis(seed) {
+    return {
+      energy: seed.length,
+      phase: 0,
+      memory: [],
+      entropy: 0
+    };
+  }
+
+  transform(delta) {
+    const nextState = this.apply(this.state, delta);
+
+    const input = JSON.stringify({
+      prev: this.prevHash,
+      delta,
+      state: nextState
+    });
+
+    const transformHash = this.hash(input);
+
+    const entry = {
+      index: this.ledger.length,
+      prev_hash: this.prevHash,
+      delta,
+      state_hash: this.hash(JSON.stringify(nextState)),
+      transform_hash: transformHash
+    };
+
+    this.state = nextState;
+    this.prevHash = transformHash;
+    this.ledger.push(entry);
+
+    return entry;
+  }
+
+  apply(state, delta) {
+    const newState = structuredClone(state);
+
+    switch(delta.type) {
+      case "inject":
+        newState.energy += delta.payload;
+        break;
+      case "phase_shift":
+        newState.phase += delta.payload;
+        break;
+      case "compress":
+        newState.energy *= 0.9;
+        break;
+      case "expand":
+        newState.energy *= 1.1;
+        break;
+    }
+
+    newState.entropy = this.computeEntropy(
+      JSON.stringify(newState)
+    );
+
+    return newState;
+  }
+
+  hash(str) {
+    return crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+  }
+
+  computeEntropy(str) {
+    const freq = {};
+    for (let c of str) freq[c] = (freq[c] || 0) + 1;
+    const len = str.length;
+    return Object.values(freq)
+      .map(n => n/len)
+      .reduce((sum,p) => sum - p*Math.log2(p), 0);
+  }
+}

@@ -1,0 +1,18 @@
+struct SquidVM {
+    seed: Seed,
+    ledger: Vec<SquidEntry>,
+    tick_count: u64,
+    log: Vec<String>,
+    // input mode state
+    input_mode: bool,
+    input_buffer: String,
+}
+
+impl SquidVM {
+    fn new() -> Self { ... }
+    fn tick(&mut self, summary: String) { ... }
+    fn validate(&self) -> bool { ... }
+    fn export_json(&self) -> String { ... }
+    fn save_snapshot(&self) { ... } // maybe JSON
+    fn load_snapshot() -> Option<Self> { ... }
+}

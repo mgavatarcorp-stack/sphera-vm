@@ -1,0 +1,54 @@
+
+# CompositeUID (CID) Explainer
+
+## Introduction
+The CompositeUID (pronounced "Sid") is a unique 16-character string designed to provide a highly composable, expressive, and future-proof identifier for tracking various elements in the Interface. The CID allows easy tracking of players, blocks, events, and other elements, while maintaining flexibility for future expansions.
+
+### CID Structure:
+```
+UID.MC.MSC.HASH-HASH
+XXX.XX.XXX.XXXX-XXXX
+```
+
+- **UID (XXX)**: A general-purpose unique identifier. This is a 3-character alphanumeric string, giving us 36^3 (46,656) unique UIDs. The UID is expandable within each module by creating new sections using the MSC (Module Section Code) if necessary.
+  
+- **MC (Module Code)**: A 2-character alphanumeric code representing the module in which the block or event belongs. For example:
+  - **0G**: Global module.
+  - **PM**: Player module.
+  - **CM**: Command module.
+  - **IM**: Inventory module.
+  - **BM**: Block module.
+
+- **MSC (Module Section Code)**: A 3-character alphanumeric code to further categorize elements within each module. It allows flexibility for dividing different sections within a module. For example:
+  - **UID**: Commonly used for tracking unique identifiers within a module, such as player UIDs.
+  - **COM**: Could represent a specific combat section.
+  - **EVT**: Event tracking section.
+
+- **HASH-HASH**: The 8-character cryptographic hash used to validate and ensure the integrity of the data. This hash is generated from the content of the block or data and helps verify that the data has not been tampered with. It can be used for both checksum validation and data encryption.
+
+### Example CIDs:
+```
+001.PM.UID.A1B2-C3D4
+ZZ9.CM.CUM.Q1W2-E3R4
+A12.BM.B01.F5G6-H7J8
+```
+
+- **001.PM.UID.A1B2-C3D4**: A unique player ID in the Player Module (PM), section UID (for tracking player UIDs), with a hash for validation.
+- **ZZ9.CM.COM.Q1W2-E3R4**: A combat-related block in the Combat Module (CM), section COM (combat-related logic).
+- **A12.BM.B01.F5G6-H7J8**: A block within the Block Module (BM), section B01, and a validation hash.
+
+### Overview of Composability and Future-Proofing
+The CID system is designed to be highly flexible and future-proof. By combining a 3-character UID with a 2-character Module Code and a 3-character Module Section Code, we have a vast number of unique identifiers that can be expanded and organized logically as the system grows. If a particular module runs out of UIDs, you can simply create a new Module Section Code (MSC) to further expand the address space.
+
+### Example Uses of CIDs:
+1. **Tracking Player Progress**: 
+   - The CID `001.PM.UID.A1B2-C3D4` can be used to track a player's unique ID in the system. The UID can be linked to player stats, progress, and events, ensuring that each player's data is easily identifiable and secure.
+
+2. **Identifying Blocks for Encryption**:
+   - CIDs can also be used to identify encrypted blocks within the Interface. For example, if a block of text is identified by `A12.BM.B01.F5G6-H7J8`, the system can check the hash and determine whether it requires decryption. When a private key is provided, the system (such as GPT) can locate the block via its CID and decrypt the content securely.
+  
+3. **Modular Functionality**: 
+   - CIDs can represent different modules, such as combat mechanics (`CM`) or inventory management (`IM`), and within each module, specific actions or states can be tracked through the section code (MSC). For example, the MSC `COM` could represent combat-related functionality, while `INV` could represent inventory sections.
+
+### Summary
+The CompositeUID (CID) is a flexible and powerful tool for managing the various elements in the Interface. Its structure allows for clear identification, validation through hashing, and easy future expansion. Whether it's tracking player progress, identifying blocks, or managing modular functionality, the CID system ensures that the Interface remains organized and secure for future use.

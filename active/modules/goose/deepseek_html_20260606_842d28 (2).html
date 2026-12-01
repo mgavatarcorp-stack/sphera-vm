@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>pond.pool.L · Ising Tiles · Translucent Planes</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', 'Poppins', 'Courier New', monospace;
+        }
+        #info {
+            position: absolute;
+            bottom: 24px;
+            left: 24px;
+            background: rgba(10, 20, 30, 0.65);
+            backdrop-filter: blur(12px);
+            border-radius: 32px;
+            padding: 10px 20px;
+            color: #eef5ff;
+            font-size: 13px;
+            font-weight: 400;
+            letter-spacing: 0.5px;
+            pointer-events: none;
+            z-index: 20;
+            border-left: 3px solid #7bc5ff;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+            font-family: monospace;
+        }
+        #info h1 {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 600;
+            letter-spacing: 1px;
+        }
+        #info p {
+            margin: 4px 0 0;
+            font-size: 10px;
+            opacity: 0.8;
+        }
+        #controls {
+            position: absolute;
+            top: 24px;
+            right: 24px;
+            background: rgba(0, 0, 0, 0.55);
+            backdrop-filter: blur(12px);
+            border-radius: 48px;
+            padding: 8px 18px;
+            display: flex;
+            gap: 12px;
+            z-index: 30;
+            pointer-events: auto;
+            border: 1px solid rgba(100, 180, 255, 0.3);
+            font-family: monospace;
+        }
+        button {
+            background: rgba(20, 40, 70, 0.85);
+            border: none;
+            padding: 6px 16px;
+            border-radius: 40px;
+            color: #d4ecff;
+            font-weight: 500;
+            cursor: pointer;
+            font-family: monospace;
+            font-size: 12px;
+            transition: all 0.2s ease;
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(100, 180, 255, 0.5);
+        }
+        button:hover {
+            background: #3f6ea3;
+            color: white;
+            transform: scale(0.96);
+            border-color: #ffdd99;
+            box-shadow: 0 0 12px rgba(100, 180, 255, 0.6);
+        }
+        .status {
+            background: rgba(0, 0, 0, 0.6);
+            padding: 6px 14px;
+            border-radius: 40px;
+            font-size: 11px;
+            color: #c3e2ff;
+            letter-spacing: 1px;
+            border: 1px solid #7bc5ff66;
+        }
+        @keyframes gentlePulse {
+            0% { text-shadow: 0 0 0px rgba(123, 197, 255, 0); }
+            100% { text-shadow: 0 0 6px rgba(123, 197, 255, 0.6); }
+        }
+        .fps {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: #00000066;
+            border-radius: 20px;
+            padding: 2px 8px;
+            font-size: 9px;
+            color: #bbddff;
+            font-family: monospace;
+            pointer-events: none;
+            z-index: 20;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">
+        <h1>🪷 pond.pool.L · resonant Ising tiles</h1>
+        <p>translucent planes · hopping with fellow colors · soft glow</p>
+    </div>
+    <div id="controls">
+        <button id="randomBtn">🎲 scatter spins</button>
+        <button id="resetBtn">🌀 unify +1</button>
+        <div class="status" id="magStatus">🧲 M = 0.00</div>
+    </div>
+    <div class="fps" id="fpsCounter">✨ 60 fps</div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+        
+        // --- setup: elegant deep pond scene ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x020a1a);
+        scene.fog = new THREE.FogExp2(0x020a1a, 0.008);
+        
+        const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 200);
+        camera.position.set(10, 7, 12);
+        camera.lookAt(0, 0.5, 0);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.toneMapping = THREE.ReinhardToneMapping;
+        renderer.toneMappingExposure = 1.2;
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.body.appendChild(renderer.domElement);
+        
+        // --- postprocessing bloom (for that ethereal glow) ---
+        const renderScene = new RenderPass(scene, camera);
+        const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.85, 0.3, 0.2);
+        bloomPass.threshold = 0.1;
+        bloomPass.strength = 0.65;
+        bloomPass.radius = 0.8;
+        const effectComposer = new EffectComposer(renderer);
+        effectComposer.addPass(renderScene);
+        effectComposer.addPass(bloomPass);
+        
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.autoRotate = false;
+        controls.autoRotateSpeed = 0.8;
+        controls.enableZoom = true;
+        controls.enablePan = true;
+        controls.zoomSpeed = 1.0;
+        controls.target.set(0, 0.3, 0);
+        
+        // --- lighting: dreamy water light ---
+        const ambientLight = new THREE.AmbientLight(0x1a2a4a, 0.55);
+        scene.add(ambientLight);
+        
+        const mainLight = new THREE.DirectionalLight(0xffeedd, 1.2);
+        mainLight.position.set(5, 8, 4);
+        mainLight.castShadow = true;
+        mainLight.receiveShadow = false;
+        mainLight.shadow.mapSize.width = 1024;
+        mainLight.shadow.mapSize.height = 1024;
+        scene.add(mainLight);
+        
+        const fillLight = new THREE.PointLight(0x4488ff, 0.65);
+        fillLight.position.set(-2, 3, 5);
+        scene.add(fillLight);
+        
+        const warmFill = new THREE.PointLight(0xffaa66, 0.5);
+        warmFill.position.set(3, 2, -3);
+        scene.add(warmFill);
+        
+        const backLight = new THREE.PointLight(0x88aaff, 0.45);
+        backLight.position.set(0, 2, -6);
+        scene.add(backLight);
+        
+        // floating orbs (sprites) for ambiance
+        const particleGlowGeo = new THREE.BufferGeometry();
+        const particleCount = 800;
+        const particlePositions = new Float32Array(particleCount * 3);
+        for (let i = 0; i < particleCount; i++) {
+            particlePositions[i*3] = (Math.random() - 0.5) * 16;
+            particlePositions[i*3+1] = Math.random() * 2.5 - 0.5;
+            particlePositions[i*3+2] = (Math.random() - 0.5) * 14;
+        }
+        particleGlowGeo.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+        const particleMat = new THREE.PointsMaterial({
+            color: 0x88ccff,
+            size: 0.045,
+            transparent: true,
+            opacity: 0.35,
+            blending: THREE.AdditiveBlending
+        });
+        const floatingDust = new THREE.Points(particleGlowGeo, particleMat);
+        scene.add(floatingDust);
+        
+        // --- Ising grid parameters ---
+        const SIZE = 10;            // 10x10 tiles
+        const STEP = 0.98;
+        let spins = new Int8Array(SIZE * SIZE);
+        let tiles = [];             // store mesh objects
+        
+        // elegant rounded cube geometry (soft tiles)
+        const boxGeo = new THREE.BoxGeometry(STEP * 0.82, STEP * 0.62, STEP * 0.82);
+        
+        // colors: +1 = warm coral/peach, -1 = cool aqua/cyan, with subtle glow factor
+        function getPastelColor(spin, hopFactor = 0) {
+            if (spin === 1) {
+                // warm family: blush to gold
+                const r = 0.98 + Math.sin(hopFactor * 3) * 0.05;
+                const g = 0.55 + Math.cos(hopFactor * 2.2) * 0.1;
+                const b = 0.45 + Math.sin(hopFactor * 4) * 0.08;
+                return new THREE.Color(r, g, b);
+            } else {
+                // cool family: teal to misty blue
+                const r = 0.25 + Math.cos(hopFactor * 2.5) * 0.1;
+                const g = 0.65 + Math.sin(hopFactor * 3.8) * 0.12;
+                const b = 0.92 + Math.sin(hopFactor * 2.1) * 0.07;
+                return new THREE.Color(r, g, b);
+            }
+        }
+        
+        function createTiles() {
+            const group = new THREE.Group();
+            for (let i = 0; i < SIZE; i++) {
+                for (let j = 0; j < SIZE; j++) {
+                    const idx = i * SIZE + j;
+                    const material = new THREE.MeshStandardMaterial({
+                        color: getPastelColor(spins[idx], 0),
+                        emissive: spins[idx] === 1 ? 0x552200 : 0x004466,
+                        emissiveIntensity: 0.22,
+                        roughness: 0.28,
+                        metalness: 0.35,
+                        flatShading: false
+                    });
+                    const cube = new THREE.Mesh(boxGeo, material);
+                    const x = (i - SIZE/2) * STEP;
+                    const z = (j - SIZE/2) * STEP;
+                    cube.position.set(x, 0, z);
+                    cube.castShadow = true;
+                    cube.receiveShadow = false;
+                    cube.userData = { idx, i, j, baseY: 0, phaseOffset: (i * 9 + j * 5) };
+                    group.add(cube);
+                    tiles.push(cube);
+                }
+            }
+            scene.add(group);
+        }
+        
+        let globalTime = 0;
+        function updateTilesHopAndColor() {
+            for (let cube of tiles) {
+                const idx = cube.userData.idx;
+                const spin = spins[idx];
+                const i = cube.userData.i;
+                const j = cube.userData.j;
+                const phase = globalTime * 2.5 + (i * 0.85 + j * 0.65);
+                const hopY = Math.sin(phase) * 0.11;   // gentle hop
+                cube.position.y = hopY;
+                const color = getPastelColor(spin, hopY * 1.5);
+                cube.material.color = color;
+                // pulse emissive with hop
+                const intensity = 0.18 + (Math.sin(phase * 2.2) * 0.09);
+                cube.material.emissiveIntensity = intensity * (spin === 1 ? 1.1 : 0.85);
+            }
+        }
+        
+        // --- Ising dynamics: favors clustering (fellow colors) ---
+        let temperature = 0.95;   // low temp → ordered clusters
+        
+        function getNeighbors(i, j) {
+            const ni = [(i+1)%SIZE, (i-1+SIZE)%SIZE];
+            const nj = [(j+1)%SIZE, (j-1+SIZE)%SIZE];
+            const neigh = [];
+            for (let di of ni) neigh.push({i: di, j});
+            for (let dj of nj) neigh.push({i, j: dj});
+            return neigh;
+        }
+        
+        function isingStep() {
+            const idx = Math.floor(Math.random() * tiles.length);
+            const i = tiles[idx].userData.i;
+            const j = tiles[idx].userData.j;
+            const spin = spins[i * SIZE + j];
+            const nbrs = getNeighbors(i, j);
+            let sumNeighbors = 0;
+            for (let n of nbrs) sumNeighbors += spins[n.i * SIZE + n.j];
+            const dE = 2 * spin * sumNeighbors;
+            if (dE < 0 || Math.random() < Math.exp(-dE / temperature)) {
+                spins[i * SIZE + j] *= -1;
+                return true;
+            }
+            return false;
+        }
+        
+        function updateIsingDynamics() {
+            const stepsPerFrame = 14;
+            for (let step = 0; step < stepsPerFrame; step++) isingStep();
+            // compute magnetization
+            let sum = 0;
+            for (let s of spins) sum += s;
+            const mag = (sum / spins.length).toFixed(3);
+            document.getElementById('magStatus').innerHTML = `🧲 M = ${mag}`;
+        }
+        
+        // --- TRANSLUCENT PLANES (the prettiest) ---
+        // 1. Main glass-like plane with slight blue tint
+        const planeWidth = SIZE * STEP + 1.4;
+        const planeDepth = SIZE * STEP + 1.4;
+        const glassMat = new THREE.MeshPhysicalMaterial({
+            color: 0x7bc5ff,
+            emissive: 0x113355,
+            metalness: 0.85,
+            roughness: 0.22,
+            transparent: true,
+            opacity: 0.24,
+            side: THREE.DoubleSide,
+            clearcoat: 0.9,
+            clearcoatRoughness: 0.15
+        });
+        const groundPlane = new THREE.Mesh(new THREE.PlaneGeometry(planeWidth, planeDepth), glassMat);
+        groundPlane.rotation.x = -Math.PI / 2;
+        groundPlane.position.y = -0.48;
+        groundPlane.receiveShadow = true;
+        scene.add(groundPlane);
+        
+        // 2. Upper floating plane (ethereal, lighter)
+        const upperMat = new THREE.MeshPhysicalMaterial({
+            color: 0x88ddff,
+            metalness: 0.65,
+            roughness: 0.35,
+            transparent: true,
+            opacity: 0.19,
+            side: THREE.DoubleSide,
+            emissive: 0x2266aa,
+            emissiveIntensity: 0.12
+        });
+        const upperPlane = new THREE.Mesh(new THREE.PlaneGeometry(planeWidth - 0.7, planeDepth - 0.7), upperMat);
+        upperPlane.rotation.x = -Math.PI / 2;
+        upperPlane.position.y = 0.72;
+        scene.add(upperPlane);
+        
+        // 3. Ring plane (circular pond ripple)
+        const rippleMat = new THREE.MeshStandardMaterial({
+            color: 0x66aaff,
+            emissive: 0x2288cc,
+            transparent: true,
+            opacity: 0.21,
+            side: THREE.DoubleSide,
+            metalness: 0.5,
+            roughness: 0.4
+        });
+        const rippleDisc = new THREE.Mesh(new THREE.CircleGeometry(planeWidth * 0.64, 24), rippleMat);
+        rippleDisc.rotation.x = -Math.PI / 2;
+        rippleDisc.position.y = -0.23;
+        scene.add(rippleDisc);
+        
+        // 4. Decorative torus knots around edges (translucent)
+        const borderMat = new THREE.MeshPhysicalMaterial({
+            color: 0x88bbff,
+            emissive: 0x2266aa,
+            transparent: true,
+            opacity: 0.28,
+            metalness: 0.7,
+            roughness: 0.3
+        });
+        const borderRing = new THREE.Mesh(new THREE.TorusGeometry(planeWidth * 0.56, 0.055, 64, 260), borderMat);
+        borderRing.rotation.x = Math.PI / 2;
+        borderRing.position.y = -0.35;
+        scene.add(borderRing);
+        
+        // 5. Additional tiny floating particles around tiles (fellow color dust)
+        const colorDustCount = 1200;
+        const dustGeo = new THREE.BufferGeometry();
+        const dustPositions = new Float32Array(colorDustCount * 3);
+        for (let i = 0; i < colorDustCount; i++) {
+            dustPositions[i*3] = (Math.random() - 0.5) * (SIZE * STEP + 2.2);
+            dustPositions[i*3+1] = Math.random() * 1.5;
+            dustPositions[i*3+2] = (Math.random() - 0.5) * (SIZE * STEP + 2.2);
+        }
+        dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+        const dustMat = new THREE.PointsMaterial({
+            color: 0xffaa88,
+            size: 0.035,
+            transparent: true,
+            blending: THREE.AdditiveBlending,
+            opacity: 0.45
+        });
+        const glowDust = new THREE.Points(dustGeo, dustMat);
+        scene.add(glowDust);
+        
+        // softly animate dust colors (alternating between warm/cool based on spin dominance)
+        let lastMag = 0;
+        
+        // --- helper: gentle rotation for floating elements ---
+        function animateDecorations() {
+            const time = globalTime;
+            rippleDisc.rotation.z = Math.sin(time * 0.2) * 0.08;
+            borderRing.rotation.z += 0.002;
+            upperPlane.position.y = 0.72 + Math.sin(time * 0.9) * 0.02;
+            groundPlane.material.opacity = 0.24 + Math.sin(time * 0.5) * 0.04;
+            rippleDisc.material.opacity = 0.21 + Math.sin(time * 0.7) * 0.04;
+            // dust particles color drifts
+            const magVal = parseFloat(document.getElementById('magStatus').innerHTML.split('=')[1] || 0);
+            if (!isNaN(magVal)) {
+                const mixFactor = (magVal + 1) / 2; // -1..1 -> 0..1
+                dustMat.color.setHSL(0.55 + mixFactor * 0.2, 0.8, 0.65);
+            }
+            floatingDust.rotation.y += 0.001;
+            floatingDust.rotation.x = Math.sin(time * 0.2) * 0.1;
+            glowDust.rotation.y -= 0.0005;
+        }
+        
+        // --- camera slight auto-rotation? optional gentle drift ---
+        let autoOrbit = false;
+        // toggle with 'O' key
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'KeyO') {
+                autoOrbit = !autoOrbit;
+                controls.autoRotate = autoOrbit;
+                controls.autoRotateSpeed = 0.7;
+            }
+            if (e.code === 'Space') {
+                e.preventDefault();
+                // pause spin updates? not needed, but cool
+            }
+        });
+        
+        // --- UI randomization & reset ---
+        function randomizeSpins() {
+            for (let i = 0; i < spins.length; i++) {
+                spins[i] = Math.random() > 0.5 ? 1 : -1;
+            }
+            updateTilesHopAndColor();
+        }
+        
+        function resetAllUp() {
+            for (let i = 0; i < spins.length; i++) spins[i] = 1;
+            updateTilesHopAndColor();
+        }
+        
+        // initial spins with clusters (so "fellow colors" appear)
+        function initBeautifulClusters() {
+            for (let i = 0; i < SIZE; i++) {
+                for (let j = 0; j < SIZE; j++) {
+                    const val = Math.sin(i * 0.9) * Math.cos(j * 0.8) + Math.sin((i+j) * 0.6) * 0.5;
+                    spins[i * SIZE + j] = val > 0 ? 1 : -1;
+                }
+            }
+            // few random flips for organic look
+            for (let iter = 0; iter < 40; iter++) {
+                const idx = Math.floor(Math.random() * spins.length);
+                if (Math.random() < 0.2) spins[idx] *= -1;
+            }
+            updateTilesHopAndColor();
+        }
+        
+        // --- FPS counter & animation loop ---
+        let frameCount = 0;
+        let lastTime = performance.now();
+        function updateFPS() {
+            frameCount++;
+            const now = performance.now();
+            if (now - lastTime >= 1000) {
+                const fps = frameCount;
+                document.getElementById('fpsCounter').innerHTML = `✨ ${fps} fps`;
+                frameCount = 0;
+                lastTime = now;
+            }
+        }
+        
+        // main animate
+        function animate() {
+            requestAnimationFrame(animate);
+            globalTime += 0.016;   // smooth time
+            
+            updateIsingDynamics();
+            updateTilesHopAndColor();
+            animateDecorations();
+            
+            controls.update();      // handles auto-rotate if enabled
+            
+            // render via EffectComposer (bloom)
+            effectComposer.render();
+            
+            updateFPS();
+        }
+        
+        // bind UI
+        document.getElementById('randomBtn').addEventListener('click', randomizeSpins);
+        document.getElementById('resetBtn').addEventListener('click', resetAllUp);
+        
+        // build scene
+        createTiles();
+        initBeautifulClusters();   // start with aesthetically pleasing domains
+        updateTilesHopAndColor();
+        
+        // add a floating lens flare effect? simple point light helper
+        const lensGlow = new THREE.PointLight(0x88aaff, 0.7);
+        lensGlow.position.set(1, 1.2, 1.5);
+        scene.add(lensGlow);
+        
+        // animate the lens glow
+        function animateLens() {
+            requestAnimationFrame(animateLens);
+            lensGlow.intensity = 0.55 + Math.sin(globalTime * 1.8) * 0.2;
+            lensGlow.position.x = Math.sin(globalTime * 0.5) * 0.8;
+            lensGlow.position.z = Math.cos(globalTime * 0.7) * 0.8;
+        }
+        animateLens();
+        
+        // small helper: add little reflection circles on the main plane? done.
+        // also add subtle grid helper under water
+        const gridHelper = new THREE.GridHelper(planeWidth + 1, 20, 0x88aaff, 0x446688);
+        gridHelper.position.y = -0.44;
+        gridHelper.material.transparent = true;
+        gridHelper.material.opacity = 0.2;
+        scene.add(gridHelper);
+        
+        // final touch: floating label (CSS2D)
+        const labelDiv = document.createElement('div');
+        labelDiv.textContent = '🪷 pond.pool.L · resonant harmony 🕊️';
+        labelDiv.style.color = '#ddf4ff';
+        labelDiv.style.fontSize = '11px';
+        labelDiv.style.fontWeight = '500';
+        labelDiv.style.backgroundColor = '#00000066';
+        labelDiv.style.padding = '3px 14px';
+        labelDiv.style.borderRadius = '60px';
+        labelDiv.style.backdropFilter = 'blur(8px)';
+        labelDiv.style.border = '1px solid #88ccff88';
+        labelDiv.style.fontFamily = 'monospace';
+        const css2DRenderer = new THREE.CSS2DRenderer();
+        css2DRenderer.setSize(window.innerWidth, window.innerHeight);
+        css2DRenderer.domElement.style.position = 'absolute';
+        css2DRenderer.domElement.style.top = '0px';
+        css2DRenderer.domElement.style.left = '0px';
+        css2DRenderer.domElement.style.pointerEvents = 'none';
+        document.body.appendChild(css2DRenderer.domElement);
+        const labelObj = new THREE.CSS2DObject(labelDiv);
+        labelObj.position.set(0, 1.55, 0);
+        scene.add(labelObj);
+        
+        function animateLabel() {
+            requestAnimationFrame(animateLabel);
+            labelObj.position.y = 1.55 + Math.sin(globalTime * 1.5) * 0.03;
+            css2DRenderer.render(scene, camera);
+        }
+        animateLabel();
+        
+        // start everything
+        animate();
+        
+        // resize handling
+        window.addEventListener('resize', onWindowResize, false);
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            effectComposer.setSize(window.innerWidth, window.innerHeight);
+            css2DRenderer.setSize(window.innerWidth, window.innerHeight);
+        }
+        
+        console.log('🪷 pond.pool.L — prettiest Ising pond, translucent planes and shimmering spins.');
+    </script>
+</body>
+</html>

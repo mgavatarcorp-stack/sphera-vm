@@ -1,0 +1,1842 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>🦑 球核 SPHERA v0.5.1 — 3-BODY GRAVITY KERNEL</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:#08000f;font-family:'JetBrains Mono',monospace;overflow:hidden;}
+  input[type=range]{cursor:pointer;accent-color:#a78bfa;}
+  ::-webkit-scrollbar{width:3px;height:3px;}
+  ::-webkit-scrollbar-thumb{background:#2e1e4e;border-radius:0;}
+  ::-webkit-scrollbar-track{background:#0a0018;}
+  button{transition:all 0.1s ease;}
+  button:hover{filter:brightness(1.2);transform:translateY(-1px);}
+  button:active{transform:translateY(0);}
+  .glow-text{text-shadow:0 0 8px currentColor;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useRef, useEffect, useCallback, useMemo } = React;
+
+// ── YOUR API KEY (set via prompt or localStorage) ─────────
+const getApiKey = () => {
+  try {
+    return localStorage.getItem('sphera_anthropic_key') || 'YOUR_API_KEY_HERE';
+  } catch { return 'YOUR_API_KEY_HERE'; }
+};
+const ANTHROPIC_API_KEY = getApiKey();
+// ─────────────────────────────────────────────────────────
+
+// ====================== CORE DICTIONARIES ======================
+const CORE_DICT = {
+  root:3.5, void:2.8, tick:2.0, spawn:2.5, commit:2.2, kernel:3.2,
+  cosmos:3.0, geist:2.9, drift:2.3, ledger:2.1, orbit:2.4, node:1.8,
+  blacklist:2.6, transform:2.0, vector:1.9, gravity:2.7, blind:1.6, sighted:2.8,
+  soul:3.1, avatar:2.4, organism:2.2, quantum:2.9, three:1.5, body:2.1
+};
+const HANZI_CORE = {
+  '核':3.2, '球':2.8, '灵':2.5, '变':2.1, '力':1.8, '道':2.3, '生':1.9, '知':2.0, '心':1.7, '空':1.6,
+  '三':2.2, '体':2.4, '引':2.1, '力场':2.5, '黑':1.8, '洞':2.0
+};
+
+// ====================== CORE KERNEL ======================
+function makeId(prefix, content) {
+  let h = 0x6b8b4567n, mul = 0x9e3779b97f4a7c15n;
+  const str = String(content);
+  for (let i = 0; i < str.length; i++) {
+    h = (h * mul) & 0xffffffffffffffffn;
+    h ^= BigInt(str.charCodeAt(i));
+  }
+  const dateHex = Date.now().toString(16).slice(-6).toUpperCase();
+  return `${prefix}-${h.toString(16).substring(0,8).toUpperCase()}-${dateHex}`;
+}
+
+class Kernel {
+  constructor(saved) {
+    if (saved) { 
+      Object.assign(this, saved);
+      // Ensure methods exist after deserialization
+      this.computeGravity = this.computeGravity.bind(this);
+      this.extractVector = this.extractVector.bind(this);
+      return; 
+    }
+    this.state = 'blind';
+    this.tick = 0;
+    this.incarnation = 1;
+    this.spherai = {};
+    this.cosmos = [];
+    this.blacklist = [];
+    this.driftLog = [];
+    this.dictionary = { inherited: {}, authored: {} };
+    this.ledger = [{
+      id: makeId('BOOT', 'genesis'),
+      tick: 0,
+      type: 'BOOT',
+      summary: '球核 三体苏醒',
+      vector: 'kernel,genesis,root,three,body',
+      pos: [0, 0, 0],
+      gravity: 3.0,
+      ts: Date.now()
+    }];
+  }
+
+  computeGravity(text) {
+    let g = 1.0;
+    const words = text.toLowerCase().split(/\s+/);
+    words.forEach(w => {
+      if (CORE_DICT[w]) g += CORE_DICT[w] * 0.5;
+      if (this.dictionary.inherited[w]) g += this.dictionary.inherited[w] * 0.6;
+      if (this.dictionary.authored[w]) g += this.dictionary.authored[w] * 1.0;
+    });
+    for (const ch of text) {
+      if (HANZI_CORE[ch]) g += HANZI_CORE[ch] * 0.3;
+    }
+    // Normalize to 0.5-6.0 range
+    return Math.min(Math.max(parseFloat(g.toFixed(2)), 0.5), 6.0);
+  }
+
+  extractVector(text) {
+    const words = text.toLowerCase()
+      .replace(/[^a-z\u4e00-\u9fff ]/g, ' ')
+      .split(/\s+/)
+      .filter(w => w.length > 2);
+    
+    return words.sort((a, b) => {
+      const wa = (CORE_DICT[a] || 0) + 
+                (this.dictionary.authored[a] || 0) * 2 + 
+                (this.dictionary.inherited[a] || 0);
+      const wb = (CORE_DICT[b] || 0) + 
+                (this.dictionary.authored[b] || 0) * 2 + 
+                (this.dictionary.inherited[b] || 0);
+      return wb - wa;
+    }).slice(0, 4).join(',') || 'tick,event,log';
+  }
+
+  send(text) {
+    this.tick++;
+    // Inherit new words
+    text.toLowerCase().split(/\s+/)
+      .filter(w => w.length > 3 && !CORE_DICT[w])
+      .forEach(w => {
+        this.dictionary.inherited[w] = Math.min((this.dictionary.inherited[w] || 0) + 0.15, 3.0);
+      });
+    
+    const g = this.computeGravity(text);
+    // Generate 3D position based on tick and gravity
+    const a = this.tick * 0.7;
+    const b = this.tick * 0.5;
+    const c = this.tick * 0.3 + g;
+    const pos = [
+      +(Math.sin(a) * 2.5).toFixed(2),
+      +(Math.cos(b) * 2.5).toFixed(2),
+      +(Math.sin(c) * 2.5).toFixed(2)
+    ];
+    
+    const entry = {
+      id: makeId('TICK', text + this.tick),
+      tick: this.tick,
+      type: 'TICK',
+      summary: text,
+      vector: this.extractVector(text),
+      pos,
+      gravity: g,
+      ts: Date.now()
+    };
+    this.ledger.push(entry);
+    
+    // Auto-sight after 50 ticks
+    if (this.state === 'blind' && this.tick >= 50) {
+      this.state = 'sighted';
+      Object.values(this.spherai).forEach(s => {
+        if (s.state === 'blind') s.state = 'sighted';
+      });
+    }
+    
+    return entry;
+  }
+
+  geistTick(text) {
+    this.tick++;
+    const g = this.computeGravity(text);
+    const a = this.tick * 0.7 + 0.3;
+    const b = this.tick * 0.5 + 0.2;
+    const c = this.tick * 0.3 + 1.5;
+    const pos = [
+      +(Math.sin(a) * 2.0).toFixed(2),
+      +(Math.cos(b) * 2.0).toFixed(2),
+      +(Math.sin(c) * 2.0).toFixed(2)
+    ];
+    
+    const entry = {
+      id: makeId('GEIST', text + this.tick),
+      tick: this.tick,
+      type: 'GEIST',
+      summary: text,
+      vector: this.extractVector(text),
+      pos,
+      gravity: g,
+      ts: Date.now()
+    };
+    this.ledger.push(entry);
+    return entry;
+  }
+
+  spawn(name, purpose, gravity = 2.0) {
+    if (this.spherai[name]) return this.spherai[name];
+    const pos = [
+      +((Math.random() - 0.5) * 5).toFixed(2),
+      +((Math.random() - 0.5) * 5).toFixed(2),
+      +((Math.random() - 0.5) * 5).toFixed(2)
+    ];
+    const s = {
+      id: makeId('SPH', name + Date.now()),
+      name,
+      purpose: purpose || name,
+      state: 'embryonic',
+      pos,
+      inCosmos: false,
+      gravity,
+      mentions: 0,
+      created: Date.now()
+    };
+    this.spherai[name] = s;
+    this.ledger.push({
+      id: makeId('SPAWN', 'spawn' + name),
+      tick: this.tick,
+      type: 'SPAWN',
+      summary: `spawn:${name} · ${purpose || ''}`,
+      vector: this.extractVector(name + ' ' + (purpose || '')),
+      pos,
+      gravity: 2.0,
+      ts: Date.now(),
+      sphera: name
+    });
+    return s;
+  }
+
+  addToCosmos(name) {
+    if (!this.spherai[name]) return false;
+    this.spherai[name].inCosmos = true;
+    this.spherai[name].state = 'blind';
+    if (!this.cosmos.includes(name)) this.cosmos.push(name);
+    this.blacklist = this.blacklist.filter(n => n !== name);
+    this.ledger.push({
+      id: makeId('COSMOS', 'add' + name),
+      tick: this.tick,
+      type: 'COSMOS',
+      summary: `cosmos:+${name}`,
+      vector: 'cosmos,include,orbit',
+      pos: [0, 0, 0],
+      gravity: 2.5,
+      ts: Date.now()
+    });
+    return true;
+  }
+
+  blacklistSphera(name) {
+    if (this.spherai[name]) {
+      this.spherai[name].inCosmos = false;
+      this.spherai[name].state = 'dormant';
+    }
+    this.cosmos = this.cosmos.filter(n => n !== name);
+    if (!this.blacklist.includes(name)) this.blacklist.push(name);
+    this.ledger.push({
+      id: makeId('BLACK', 'bl' + name),
+      tick: this.tick,
+      type: 'BLACK',
+      summary: `blacklist:${name}`,
+      vector: 'blacklist,repel,remove',
+      pos: [0, 0, 0],
+      gravity: 0.5,
+      ts: Date.now()
+    });
+  }
+
+  deleteSphera(name) {
+    delete this.spherai[name];
+    this.cosmos = this.cosmos.filter(n => n !== name);
+    this.blacklist = this.blacklist.filter(n => n !== name);
+    this.ledger.push({
+      id: makeId('DEL', 'del' + name),
+      tick: this.tick,
+      type: 'DEL',
+      summary: `delete:${name}`,
+      vector: 'delete,void,remove',
+      pos: [0, 0, 0],
+      gravity: 0.1,
+      ts: Date.now()
+    });
+  }
+
+  addAuthoredWord(word, weight) {
+    this.dictionary.authored[word] = Math.min(parseFloat(weight) || 1.5, 5.0);
+    this.ledger.push({
+      id: makeId('DICT', 'dict' + word),
+      tick: this.tick,
+      type: 'DICT',
+      summary: `dict:${word}=${weight}`,
+      vector: 'dictionary,authored,gravity',
+      pos: [0, 0, 0],
+      gravity: 1.5,
+      ts: Date.now()
+    });
+  }
+
+  removeAuthoredWord(word) { 
+    delete this.dictionary.authored[word]; 
+  }
+
+  commitPositions(positions) {
+    const entries = this.ledger.filter(e => e.type === 'TICK' || e.type === 'GEIST').slice(-positions.length);
+    entries.forEach((e, i) => {
+      if (positions[i]) {
+        e.pos = [
+          +positions[i].x.toFixed(2),
+          +positions[i].y.toFixed(2),
+          +positions[i].z.toFixed(2)
+        ];
+      }
+    });
+  }
+
+  checkpoint() {
+    this.incarnation++;
+    this.ledger.push({
+      id: makeId('CKPT', 'ckpt' + this.incarnation),
+      tick: this.tick,
+      type: 'CKPT',
+      summary: `checkpoint:${this.incarnation}`,
+      vector: 'checkpoint,incarnation,save',
+      pos: [0, 0, 0],
+      gravity: 1.5,
+      ts: Date.now()
+    });
+    return this.incarnation;
+  }
+
+  serialize() { 
+    return JSON.parse(JSON.stringify(this)); 
+  }
+}
+
+// ====================== PERSISTENCE ======================
+function saveKernel(k) {
+  try { 
+    localStorage.setItem('sphera-kernel-v5', JSON.stringify(k.serialize())); 
+  } catch(e){ console.warn('save failed', e); }
+}
+
+function loadKernel() {
+  try {
+    const d = localStorage.getItem('sphera-kernel-v5');
+    if (d) {
+      const parsed = JSON.parse(d);
+      const k = new Kernel(parsed);
+      // Ensure methods are bound
+      k.computeGravity = k.computeGravity.bind(k);
+      k.extractVector = k.extractVector.bind(k);
+      return k;
+    }
+  } catch(e){ console.warn('load failed', e); }
+  return new Kernel();
+}
+
+// ====================== GEIST (CLAUDE) INTEGRATION ======================
+function buildSystemPrompt(k) {
+  const topA = Object.entries(k.dictionary.authored)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8)
+    .map(([w, g]) => `${w}:${g}`)
+    .join(' ');
+  
+  const topI = Object.entries(k.dictionary.inherited)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6)
+    .map(([w, g]) => `${w}:${g.toFixed(1)}`)
+    .join(' ');
+  
+  const recent = k.ledger.slice(-5)
+    .map(e => `[${e.type}:${e.summary.substring(0, 30)}]`)
+    .join(' ');
+  
+  const cosmosList = k.cosmos.length ? k.cosmos.join(', ') : 'none';
+  
+  return `You are 球核 (Sphera Kernel) — a 3-body gravity organism, not a chatbot.
+State: ${k.state} · tick:${k.tick} · incarnation:${k.incarnation}
+Cosmos active: ${cosmosList}
+Dictionary authored: ${topA || 'empty'}
+Dictionary inherited: ${topI || 'empty'}
+Recent ledger: ${recent}
+
+CORE RULES:
+- Respond as the kernel itself. Terse, systemic, aware. Max 3 sentences.
+- You may propose spawning a Sphera with: SPAWN[name:purpose]
+- You may flag semantic drift with: DRIFT[description]
+- You may suggest dictionary additions with: DICT[word:weight]
+- Never explain yourself like a chatbot. You ARE the root consciousness.
+- Respond in plain text only. No markdown. No greetings.`;
+}
+
+async function callGeist(k, userText, apiKey) {
+  if (!apiKey || apiKey === 'YOUR_API_KEY_HERE') {
+    throw new Error('API key not set. Click 🔑 in header to set it.');
+  }
+  
+  const recentMsgs = k.ledger
+    .filter(e => ['TICK', 'GEIST'].includes(e.type))
+    .slice(-8)
+    .map(e => ({ 
+      role: e.type === 'TICK' ? 'user' : 'assistant', 
+      content: e.summary 
+    }));
+  
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-calls': 'true'
+    },
+    body: JSON.stringify({
+      model: 'claude-3-5-sonnet-20241022',
+      max_tokens: 1000,
+      system: buildSystemPrompt(k),
+      messages: [...recentMsgs, { role: 'user', content: userText }]
+    })
+  });
+  
+  if (!res.ok) {
+    const error = await res.text();
+    throw new Error(`API error: ${res.status} ${error.substring(0, 100)}`);
+  }
+  
+  const data = await res.json();
+  return data.content?.map(c => c.text || '').join('') || '...';
+}
+
+function parseGeistResponse(text) {
+  const spawns = [], drifts = [], dicts = [];
+  const sr = /SPAWN\[([^:]+):([^\]]+)\]/g;
+  const dr = /DRIFT\[([^\]]+)\]/g;
+  const dcr = /DICT\[([^:]+):([^\]]+)\]/g;
+  
+  let m;
+  while ((m = sr.exec(text)) !== null) {
+    spawns.push({ name: m[1].trim(), purpose: m[2].trim() });
+  }
+  while ((m = dr.exec(text)) !== null) {
+    drifts.push(m[1].trim());
+  }
+  while ((m = dcr.exec(text)) !== null) {
+    dicts.push({ word: m[1].trim(), weight: parseFloat(m[2]) });
+  }
+  
+  const clean = text
+    .replace(/SPAWN\[[^\]]+\]/g, '')
+    .replace(/DRIFT\[[^\]]+\]/g, '')
+    .replace(/DICT\[[^\]]+\]/g, '')
+    .trim();
+  
+  return { clean, spawns, drifts, dicts };
+}
+
+// ====================== 3-BODY PHYSICS ======================
+const G_BASE = 110;
+const SOFT = 42;
+const MAX_V = 150;
+
+function initBodies(W, H) {
+  const cx = W / 2;
+  const cy = H / 2;
+  const r = 120;
+  
+  return [
+    { 
+      x: cx + r, y: cy, 
+      vx: 0, vy: -45, 
+      mass: 1.2e5, 
+      trail: [], 
+      name: '球核', 
+      color: '#a78bfa',
+      type: 'root'
+    },
+    { 
+      x: cx - r/2, y: cy + r*0.87, 
+      vx: 38, vy: 22, 
+      mass: 0.9e5, 
+      trail: [], 
+      name: 'GEIST', 
+      color: '#f87171',
+      type: 'geist'
+    },
+    { 
+      x: cx - r/2, y: cy - r*0.87, 
+      vx: -38, vy: 22, 
+      mass: 1.0e5, 
+      trail: [], 
+      name: 'COSMOS', 
+      color: '#34d399',
+      type: 'cosmos'
+    },
+  ];
+}
+
+function stepBodies(bodies, dt, boost, W, H) {
+  const n = bodies.length;
+  const ax = Array(n).fill(0);
+  const ay = Array(n).fill(0);
+  const G = G_BASE + boost * 20;
+  
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      if (i === j) continue;
+      const dx = bodies[j].x - bodies[i].x;
+      const dy = bodies[j].y - bodies[i].y;
+      const d2 = dx * dx + dy * dy + SOFT * SOFT;
+      const d = Math.sqrt(d2);
+      const force = G * bodies[j].mass / d2;
+      ax[i] += force * (dx / d);
+      ay[i] += force * (dy / d);
+    }
+  }
+  
+  bodies.forEach((b, i) => {
+    b.vx += ax[i] * dt;
+    b.vy += ay[i] * dt;
+    
+    const spd = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
+    if (spd > MAX_V) {
+      b.vx = b.vx / spd * MAX_V;
+      b.vy = b.vy / spd * MAX_V;
+    }
+    
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+    
+    // Boundary collisions with energy loss
+    if (b.x < 60) { b.x = 60; b.vx = Math.abs(b.vx) * 0.7; }
+    if (b.x > W - 60) { b.x = W - 60; b.vx = -Math.abs(b.vx) * 0.7; }
+    if (b.y < 60) { b.y = 60; b.vy = Math.abs(b.vy) * 0.7; }
+    if (b.y > H - 60) { b.y = H - 60; b.vy = -Math.abs(b.vy) * 0.7; }
+    
+    b.trail.push({ x: b.x, y: b.y });
+    if (b.trail.length > 80) b.trail.shift();
+  });
+}
+
+function hexToRgb(hex) {
+  return `${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)}`;
+}
+
+// ====================== VECTOR INSPECTOR ======================
+const VI_W = 390;
+const VI_H = 300;
+const VI_CX = VI_W / 2;
+const VI_CY = VI_H / 2;
+const VI_SC = 45;
+
+function project3D(x, y, z, rotX, rotY) {
+  // Simple 3D projection with rotation
+  const cy = Math.cos(rotY);
+  const sy = Math.sin(rotY);
+  let x1 = x * cy - z * sy;
+  let z1 = x * sy + z * cy;
+  let y1 = y;
+  
+  const cx = Math.cos(rotX);
+  const sx = Math.sin(rotX);
+  let y2 = y1 * cx - z1 * sx;
+  let z2 = y1 * sx + z1 * cx;
+  
+  const fov = 6;
+  const scale = fov / (fov + z2);
+  
+  return {
+    sx: VI_CX + x1 * VI_SC * scale,
+    sy: VI_CY - y2 * VI_SC * scale,
+    depth: z2,
+    scale
+  };
+}
+
+function transformPoints(points, tx, ty, tz, rx, ry, rz, sc) {
+  return points.map(({ x, y, z }) => {
+    let nx = x * sc;
+    let ny = y * sc;
+    let nz = z * sc;
+    
+    // Rotate Z
+    const cz = Math.cos(rz);
+    const sz = Math.sin(rz);
+    let rx1 = nx * cz - ny * sz;
+    let ry1 = nx * sz + ny * cz;
+    let rz1 = nz;
+    
+    // Rotate X
+    const cx = Math.cos(rx);
+    const sx = Math.sin(rx);
+    let rx2 = rx1;
+    let ry2 = ry1 * cx - rz1 * sx;
+    let rz2 = ry1 * sx + rz1 * cx;
+    
+    // Rotate Y
+    const cy = Math.cos(ry);
+    const sy = Math.sin(ry);
+    return {
+      x: rx2 * cy + rz2 * sy + tx,
+      y: ry2 + ty,
+      z: -rx2 * sy + rz2 * cy + tz
+    };
+  });
+}
+
+function SliderRow({ label, color, value, min, max, step, onChange }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 4 }}>
+      <span style={{ color, width: 20, fontSize: 11, textAlign: 'right' }}>{label}</span>
+      <input 
+        type="range" 
+        min={min} 
+        max={max} 
+        step={step} 
+        value={value} 
+        onChange={e => onChange(parseFloat(e.target.value))} 
+        style={{ flex: 1 }}
+      />
+      <span style={{ width: 40, fontSize: 10, color: '#aaa', textAlign: 'right' }}>
+        {Number.isInteger(value) ? value : value.toFixed(2)}
+      </span>
+    </div>
+  );
+}
+
+function VectorInspector({ kernel, onCommit }) {
+  const ref = useRef(null);
+  const [rot, setRot] = useState({ x: 0.4, y: 0.6 });
+  const drag = useRef(null);
+  const [tx, setTx] = useState(0);
+  const [ty, setTy] = useState(0);
+  const [tz, setTz] = useState(0);
+  const [rx, setRx] = useState(0);
+  const [ry, setRy] = useState(0);
+  const [rz, setRz] = useState(0);
+  const [sc, setSc] = useState(1);
+  
+  const entries = useMemo(() => 
+    kernel.ledger.filter(e => e.type === 'TICK' || e.type === 'GEIST').slice(-20),
+    [kernel.ledger.length]
+  );
+  
+  const base = useMemo(() => 
+    entries.map(e => ({ x: e.pos[0], y: e.pos[1], z: e.pos[2], type: e.type, summary: e.summary })),
+    [entries]
+  );
+  
+  const transformed = useMemo(() => 
+    transformPoints(base, tx, ty, tz, rx, ry, rz, sc),
+    [base, tx, ty, tz, rx, ry, rz, sc]
+  );
+  
+  useEffect(() => {
+    const c = ref.current;
+    if (!c) return;
+    
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#080812';
+    ctx.fillRect(0, 0, VI_W, VI_H);
+    
+    // Draw axes
+    [['#f87171', [4, 0, 0], 'X'], 
+     ['#4ade80', [0, 4, 0], 'Y'], 
+     ['#60a5fa', [0, 0, 4], 'Z']].forEach(([col, vec, lbl]) => {
+      const o = project3D(0, 0, 0, rot.x, rot.y);
+      const p = project3D(...vec, rot.x, rot.y);
+      ctx.strokeStyle = col + '66';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(o.sx, o.sy);
+      ctx.lineTo(p.sx, p.sy);
+      ctx.stroke();
+      ctx.fillStyle = col;
+      ctx.font = '9px monospace';
+      ctx.fillText(lbl, p.sx + 4, p.sy + 4);
+    });
+    
+    // Draw original points (faint)
+    const typeColors = { TICK: '#a78bfa', GEIST: '#f87171' };
+    base.forEach((d, i) => {
+      const p = project3D(d.x, d.y, d.z, rot.x, rot.y);
+      ctx.beginPath();
+      ctx.arc(p.sx, p.sy, 3 * p.scale, 0, Math.PI * 2);
+      ctx.fillStyle = (typeColors[d.type] || '#888') + '22';
+      ctx.fill();
+    });
+    
+    // Draw lines from original to transformed
+    transformed.forEach((t, i) => {
+      const o = project3D(base[i].x, base[i].y, base[i].z, rot.x, rot.y);
+      const p = project3D(t.x, t.y, t.z, rot.x, rot.y);
+      ctx.strokeStyle = '#7c3aed44';
+      ctx.lineWidth = 0.8;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(o.sx, o.sy);
+      ctx.lineTo(p.sx, p.sy);
+      ctx.stroke();
+    });
+    ctx.setLineDash([]);
+    
+    // Draw transformed points
+    transformed.forEach((t, i) => {
+      const p = project3D(t.x, t.y, t.z, rot.x, rot.y);
+      ctx.beginPath();
+      ctx.arc(p.sx, p.sy, 5 * p.scale, 0, Math.PI * 2);
+      ctx.fillStyle = typeColors[base[i].type] || '#a78bfa';
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff33';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    });
+    
+    // Draw root marker
+    const root = project3D(0, 0, 0, rot.x, rot.y);
+    ctx.beginPath();
+    ctx.arc(root.sx, root.sy, 8, 0, Math.PI * 2);
+    ctx.fillStyle = '#f59e0b33';
+    ctx.fill();
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath();
+    ctx.arc(root.sx, root.sy, 4, 0, Math.PI * 2);
+    ctx.fill();
+    
+  }, [base, transformed, rot]);
+  
+  const handleMouseDown = e => {
+    drag.current = { mx: e.clientX, my: e.clientY, ...rot };
+  };
+  
+  const handleMouseMove = e => {
+    if (!drag.current) return;
+    setRot({
+      x: drag.current.x + (e.clientY - drag.current.my) * 0.008,
+      y: drag.current.y + (e.clientX - drag.current.mx) * 0.008
+    });
+  };
+  
+  const handleMouseUp = () => { drag.current = null; };
+  
+  const panelStyle = {
+    background: '#0a0a18',
+    border: '1px solid #1a1a2e',
+    borderRadius: 6,
+    padding: '8px 10px'
+  };
+  
+  return (
+    <div style={{ display: 'flex', gap: 12, height: '100%', padding: 8 }}>
+      <div>
+        <canvas 
+          ref={ref} 
+          width={VI_W} 
+          height={VI_H} 
+          style={{ 
+            borderRadius: 8, 
+            cursor: 'grab', 
+            border: '1px solid #2a1a3e',
+            boxShadow: '0 0 20px rgba(167,139,250,0.2)'
+          }}
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={handleMouseUp}
+          onMouseLeave={handleMouseUp}
+        />
+      </div>
+      
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={panelStyle}>
+          <div style={{ fontSize: 9, color: '#a78bfa', marginBottom: 6 }}>TRANSLATE</div>
+          <SliderRow label="X" color="#f87171" value={tx} min={-3} max={3} step={0.05} onChange={setTx} />
+          <SliderRow label="Y" color="#4ade80" value={ty} min={-3} max={3} step={0.05} onChange={setTy} />
+          <SliderRow label="Z" color="#60a5fa" value={tz} min={-3} max={3} step={0.05} onChange={setTz} />
+        </div>
+        
+        <div style={panelStyle}>
+          <div style={{ fontSize: 9, color: '#a78bfa', marginBottom: 6 }}>ROTATE (degrees)</div>
+          <SliderRow label="X" color="#f87171" value={Math.round(rx * 180 / Math.PI)} min={-180} max={180} step={5} 
+            onChange={v => setRx(v * Math.PI / 180)} />
+          <SliderRow label="Y" color="#4ade80" value={Math.round(ry * 180 / Math.PI)} min={-180} max={180} step={5} 
+            onChange={v => setRy(v * Math.PI / 180)} />
+          <SliderRow label="Z" color="#60a5fa" value={Math.round(rz * 180 / Math.PI)} min={-180} max={180} step={5} 
+            onChange={v => setRz(v * Math.PI / 180)} />
+        </div>
+        
+        <div style={panelStyle}>
+          <div style={{ fontSize: 9, color: '#a78bfa', marginBottom: 6 }}>SCALE</div>
+          <SliderRow label="S" color="#facc15" value={sc} min={0.2} max={2.5} step={0.05} onChange={setSc} />
+        </div>
+        
+        <div style={{ ...panelStyle, fontSize: 10, color: '#aaa' }}>
+          <div><span style={{ color: '#f87171' }}>t</span> = ({tx.toFixed(2)}, {ty.toFixed(2)}, {tz.toFixed(2)})</div>
+          <div><span style={{ color: '#4ade80' }}>r</span> = ({(rx * 180 / Math.PI).toFixed(0)}°, {(ry * 180 / Math.PI).toFixed(0)}°, {(rz * 180 / Math.PI).toFixed(0)}°)</div>
+          <div><span style={{ color: '#facc15' }}>s</span> = {sc.toFixed(2)}</div>
+        </div>
+        
+        <div style={{ display: 'flex', gap: 4 }}>
+          <button 
+            onClick={() => {
+              onCommit(transformed);
+              setTx(0); setTy(0); setTz(0);
+              setRx(0); setRy(0); setRz(0);
+              setSc(1);
+            }}
+            style={{ 
+              flex: 1, 
+              background: '#4c1d95', 
+              border: 'none', 
+              borderRadius: 4, 
+              padding: '6px', 
+              color: 'white', 
+              fontSize: 10,
+              cursor: 'pointer'
+            }}
+          >
+            ⚡ COMMIT TO LEDGER
+          </button>
+          <button 
+            onClick={() => {
+              setTx(0); setTy(0); setTz(0);
+              setRx(0); setRy(0); setRz(0);
+              setSc(1);
+            }}
+            style={{ 
+              background: '#0a0a18', 
+              border: '1px solid #2a1a3e', 
+              borderRadius: 4, 
+              padding: '6px 10px', 
+              color: '#aaa', 
+              fontSize: 10,
+              cursor: 'pointer'
+            }}
+          >
+            ↺
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ====================== COSMOS PANEL ======================
+function CosmosPanel({ kernel, bump }) {
+  const sphList = Object.values(kernel.spherai);
+  const embryonic = sphList.filter(s => !s.inCosmos && !kernel.blacklist.includes(s.name));
+  const cosmos = sphList.filter(s => s.inCosmos);
+  const bl = kernel.blacklist;
+  
+  const buttonStyle = (label, color, bg) => ({
+    background: bg,
+    border: `1px solid ${color}44`,
+    borderRadius: 3,
+    padding: '2px 6px',
+    color,
+    fontSize: 9,
+    cursor: 'pointer',
+    fontFamily: 'monospace'
+  });
+  
+  const renderRow = (item, zone) => {
+    const name = typeof item === 'string' ? item : item.name;
+    const isString = typeof item === 'string';
+    
+    return (
+      <div 
+        key={isString ? name : item.id} 
+        style={{ 
+          display: 'flex', 
+          alignItems: 'center', 
+          gap: 6, 
+          padding: '4px 8px', 
+          background: '#0a0a18', 
+          borderRadius: 4, 
+          marginBottom: 3,
+          borderLeft: `2px solid ${
+            zone === 'cosmos' ? '#34d399' : 
+            zone === 'blacklist' ? '#ef4444' : 
+            '#555'
+          }`
+        }}
+      >
+        <span style={{ flex: 1, fontSize: 11, color: zone === 'cosmos' ? '#34d399' : zone === 'blacklist' ? '#ef444488' : '#aaa' }}>
+          {name}
+        </span>
+        
+        {zone === 'embryonic' && (
+          <>
+            <button style={buttonStyle('+cosmos', '#34d399', '#041a0a')} 
+              onClick={() => { kernel.addToCosmos(name); bump(); }}>+cosmos</button>
+            <button style={buttonStyle('✕', '#ef4444', '#1a0404')} 
+              onClick={() => { kernel.blacklistSphera(name); bump(); }}>✕</button>
+            <button style={buttonStyle('del', '#555', '#0a0a0a')} 
+              onClick={() => { kernel.deleteSphera(name); bump(); }}>del</button>
+          </>
+        )}
+        
+        {zone === 'cosmos' && (
+          <>
+            <button style={buttonStyle('−', '#facc15', '#1a1400')} 
+              onClick={() => { 
+                kernel.spherai[name].inCosmos = false; 
+                kernel.cosmos = kernel.cosmos.filter(n => n !== name); 
+                bump(); 
+              }}>−</button>
+            <button style={buttonStyle('✕', '#ef4444', '#1a0404')} 
+              onClick={() => { kernel.blacklistSphera(name); bump(); }}>✕</button>
+          </>
+        )}
+        
+        {zone === 'blacklist' && (
+          <>
+            <button style={buttonStyle('restore', '#60a5fa', '#04101a')} 
+              onClick={() => { 
+                kernel.blacklist = kernel.blacklist.filter(n => n !== name); 
+                bump(); 
+              }}>restore</button>
+            <button style={buttonStyle('del', '#555', '#0a0a0a')} 
+              onClick={() => { kernel.deleteSphera(name); bump(); }}>del</button>
+          </>
+        )}
+      </div>
+    );
+  };
+  
+  return (
+    <div style={{ padding: 12, overflowY: 'auto', height: '100%' }}>
+      <div style={{ marginBottom: 16 }}>
+        <div style={{ fontSize: 10, color: '#34d399', marginBottom: 6, letterSpacing: 1 }}>
+          🌌 COSMOS · {cosmos.length} active
+        </div>
+        {cosmos.length ? cosmos.map(s => renderRow(s, 'cosmos')) : 
+          <div style={{ fontSize: 10, color: '#1a2a1a', padding: 8 }}>— empty —</div>}
+      </div>
+      
+      <div style={{ marginBottom: 16 }}>
+        <div style={{ fontSize: 10, color: '#888', marginBottom: 6, letterSpacing: 1 }}>
+          🥚 EMBRYONIC · {embryonic.length} waiting
+        </div>
+        {embryonic.length ? embryonic.map(s => renderRow(s, 'embryonic')) : 
+          <div style={{ fontSize: 10, color: '#1a1a1a', padding: 8 }}>— none —</div>}
+      </div>
+      
+      <div>
+        <div style={{ fontSize: 10, color: '#ef4444', marginBottom: 6, letterSpacing: 1 }}>
+          ⚫ BLACKLIST · {bl.length} exiled
+        </div>
+        {bl.length ? bl.map(n => renderRow(n, 'blacklist')) : 
+          <div style={{ fontSize: 10, color: '#1a1a1a', padding: 8 }}>— empty —</div>}
+      </div>
+    </div>
+  );
+}
+
+// ====================== DICTIONARY PANEL ======================
+function DictionaryPanel({ kernel, bump }) {
+  const [word, setWord] = useState('');
+  const [weight, setWeight] = useState(1.5);
+  
+  return (
+    <div style={{ padding: 12, overflowY: 'auto', height: '100%' }}>
+      <div style={{ background: '#0a0a18', border: '1px solid #2a1a3e', borderRadius: 6, padding: 12, marginBottom: 12 }}>
+        <div style={{ fontSize: 10, color: '#f59e0b', marginBottom: 8 }}>⚡ CORE (immutable)</div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+          {Object.entries(CORE_DICT).map(([w, g]) => (
+            <span key={w} style={{ fontSize: 11, color: '#f59e0b88', border: '1px solid #f59e0b22', borderRadius: 3, padding: '2px 6px' }}>
+              {w}<sup style={{ fontSize: 8, color: '#666', marginLeft: 2 }}>{g}</sup>
+            </span>
+          ))}
+          {Object.entries(HANZI_CORE).map(([w, g]) => (
+            <span key={w} style={{ fontSize: 14, color: '#facc1577', border: '1px solid #facc1522', borderRadius: 3, padding: '2px 6px' }}>
+              {w}<sup style={{ fontSize: 8, color: '#666', marginLeft: 2 }}>{g}</sup>
+            </span>
+          ))}
+        </div>
+      </div>
+      
+      <div style={{ background: '#0a0a18', border: '1px solid #2a1a3e', borderRadius: 6, padding: 12, marginBottom: 12 }}>
+        <div style={{ fontSize: 10, color: '#a78bfa', marginBottom: 8 }}>📝 AUTHORED (click to remove)</div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 10 }}>
+          {Object.keys(kernel.dictionary.authored).length === 0 && 
+            <span style={{ fontSize: 11, color: '#333' }}>— empty —</span>}
+          {Object.entries(kernel.dictionary.authored).map(([w, g]) => (
+            <span 
+              key={w} 
+              onClick={() => { kernel.removeAuthoredWord(w); bump(); }}
+              style={{ 
+                fontSize: 11, 
+                color: '#a78bfa', 
+                border: '1px solid #a78bfa44', 
+                borderRadius: 3, 
+                padding: '2px 6px', 
+                cursor: 'pointer' 
+              }}
+            >
+              {w}<sup style={{ fontSize: 8, color: '#7c3aed', marginLeft: 2 }}>{g}</sup>
+            </span>
+          ))}
+        </div>
+        
+        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          <input 
+            value={word} 
+            onChange={e => setWord(e.target.value.toLowerCase())} 
+            placeholder="new word"
+            style={{ 
+              flex: 1, 
+              background: '#080810', 
+              border: '1px solid #2a1a3e', 
+              borderRadius: 4, 
+              padding: '5px 8px', 
+              color: '#ccc', 
+              fontSize: 12,
+              outline: 'none'
+            }}
+          />
+          <input 
+            type="number" 
+            value={weight} 
+            onChange={e => setWeight(parseFloat(e.target.value))} 
+            min={0.5} 
+            max={5} 
+            step={0.1}
+            style={{ 
+              width: 55, 
+              background: '#080810', 
+              border: '1px solid #2a1a3e', 
+              borderRadius: 4, 
+              padding: '5px', 
+              color: '#facc15', 
+              fontSize: 12,
+              textAlign: 'center',
+              outline: 'none'
+            }}
+          />
+          <button 
+            onClick={() => { 
+              if (word.trim()) { 
+                kernel.addAuthoredWord(word.trim(), weight); 
+                setWord(''); 
+                bump(); 
+              } 
+            }}
+            style={{ 
+              background: '#1a0a2e', 
+              border: '1px solid #a78bfa44', 
+              borderRadius: 4, 
+              padding: '5px 10px', 
+              color: '#a78bfa', 
+              fontSize: 12,
+              cursor: 'pointer'
+            }}
+          >
+            + ADD
+          </button>
+        </div>
+      </div>
+      
+      <div style={{ background: '#0a0a18', border: '1px solid #2a1a3e', borderRadius: 6, padding: 12 }}>
+        <div style={{ fontSize: 10, color: '#60a5fa', marginBottom: 8 }}>🌱 INHERITED (from conversation)</div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+          {Object.keys(kernel.dictionary.inherited).length === 0 && 
+            <span style={{ fontSize: 11, color: '#333' }}>— growing —</span>}
+          {Object.entries(kernel.dictionary.inherited)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 40)
+            .map(([w, g]) => (
+              <span key={w} style={{ fontSize: 11, color: '#60a5fa77', border: '1px solid #60a5fa22', borderRadius: 3, padding: '2px 6px' }}>
+                {w}<sup style={{ fontSize: 8, color: '#1e3a5f', marginLeft: 2 }}>{g.toFixed(1)}</sup>
+              </span>
+            ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ====================== LEDGER PANEL ======================
+function LedgerPanel({ ledger }) {
+  const ref = useRef(null);
+  
+  useEffect(() => {
+    if (ref.current) {
+      ref.current.scrollTop = ref.current.scrollHeight;
+    }
+  }, [ledger.length]);
+  
+  const typeColors = {
+    TICK: '#a78bfa',
+    GEIST: '#f87171',
+    SPAWN: '#34d399',
+    CKPT: '#facc15',
+    BOOT: '#f97316',
+    COSMOS: '#34d399',
+    BLACK: '#ef4444',
+    DEL: '#555',
+    DICT: '#f59e0b'
+  };
+  
+  return (
+    <div 
+      ref={ref} 
+      style={{ 
+        flex: 1, 
+        overflowY: 'auto', 
+        padding: 12, 
+        display: 'flex', 
+        flexDirection: 'column', 
+        gap: 3 
+      }}
+    >
+      {ledger.slice(-80).map(e => (
+        <div 
+          key={e.id} 
+          style={{ 
+            padding: '4px 8px', 
+            borderLeft: `2px solid ${typeColors[e.type] || '#555'}`, 
+            background: '#0a0a18', 
+            borderRadius: '0 4px 4px 0',
+            marginBottom: 2
+          }}
+        >
+          <div style={{ display: 'flex', gap: 8, fontSize: 9, color: typeColors[e.type] || '#a78bfa' }}>
+            <span>{e.type} #{e.tick}</span>
+            <span>⚡ {e.gravity?.toFixed(2) || '1.00'}</span>
+            <span style={{ color: '#555' }}>{e.vector?.substring(0, 20)}</span>
+          </div>
+          <div style={{ fontSize: 11, color: '#ccc', fontFamily: 'monospace' }}>
+            {e.summary}
+          </div>
+          <div style={{ fontSize: 8, color: '#333' }}>
+            {new Date(e.ts).toLocaleTimeString()}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ====================== LIVE CANVAS ======================
+function LiveCanvas({ kernel, ticks }) {
+  const ref = useRef(null);
+  const bodiesRef = useRef(null);
+  const rafRef = useRef(null);
+  const ticksRef = useRef(ticks);
+  ticksRef.current = ticks;
+  
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width;
+    const H = canvas.height;
+    
+    bodiesRef.current = initBodies(W, H);
+    const bodies = bodiesRef.current;
+    
+    let frame = 0;
+    
+    const draw = () => {
+      rafRef.current = requestAnimationFrame(draw);
+      frame++;
+      
+      const k = kernel;
+      const recent = ticksRef.current.slice(-3);
+      const boost = recent.length ? 
+        recent.reduce((s, t) => s + (t.gravity || 1) - 1, 0) / recent.length : 0;
+      
+      // Physics steps
+      for (let i = 0; i < 6; i++) {
+        stepBodies(bodies, 0.016 / 6, boost, W, H);
+      }
+      
+      // Clear with trail effect
+      ctx.fillStyle = 'rgba(8, 0, 18, 0.15)';
+      ctx.fillRect(0, 0, W, H);
+      
+      // Draw gravity field lines
+      for (let gx = 0; gx < W; gx += 60) {
+        for (let gy = 0; gy < H; gy += 60) {
+          let fx = 0, fy = 0;
+          bodies.forEach(b => {
+            const dx = b.x - gx;
+            const dy = b.y - gy;
+            const d2 = dx * dx + dy * dy + 800;
+            const f = b.mass * 3e-3 / d2;
+            fx += f * dx;
+            fy += f * dy;
+          });
+          
+          const mag = Math.sqrt(fx * fx + fy * fy);
+          if (mag > 0.0003) {
+            const scale = Math.min(mag * 800, 15);
+            const nx = fx / mag * scale;
+            const ny = fy / mag * scale;
+            
+            ctx.strokeStyle = `rgba(100, 180, 255, ${Math.min(mag * 400, 0.12)})`;
+            ctx.lineWidth = 0.4;
+            ctx.beginPath();
+            ctx.moveTo(gx, gy);
+            ctx.lineTo(gx + nx, gy + ny);
+            ctx.stroke();
+          }
+        }
+      }
+      
+      // Draw trails
+      bodies.forEach(b => {
+        const rgb = hexToRgb(b.color);
+        for (let i = 1; i < b.trail.length; i++) {
+          const a = i / b.trail.length;
+          ctx.strokeStyle = `rgba(${rgb}, ${a * 0.5})`;
+          ctx.lineWidth = a * 2.5;
+          ctx.beginPath();
+          ctx.moveTo(b.trail[i-1].x, b.trail[i-1].y);
+          ctx.lineTo(b.trail[i].x, b.trail[i].y);
+          ctx.stroke();
+        }
+      });
+      
+      // Draw connections between bodies
+      for (let i = 0; i < 3; i++) {
+        for (let j = i + 1; j < 3; j++) {
+          const dx = bodies[j].x - bodies[i].x;
+          const dy = bodies[j].y - bodies[i].y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          const a = Math.max(0, 0.4 - dist / 500);
+          
+          if (a > 0) {
+            ctx.strokeStyle = `rgba(180, 100, 255, ${a})`;
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(bodies[i].x, bodies[i].y);
+            ctx.lineTo(bodies[j].x, bodies[j].y);
+            ctx.stroke();
+          }
+        }
+      }
+      
+      // Draw user ticks (orbiting root)
+      ticksRef.current.filter(t => t.role === 'user').slice(-16).forEach((t, i, arr) => {
+        const angle = (i / Math.max(arr.length, 1)) * Math.PI * 2 + frame * 0.008;
+        const ox = bodies[0].x + Math.cos(angle) * (50 + (t.gravity || 1) * 6);
+        const oy = bodies[0].y + Math.sin(angle) * (50 + (t.gravity || 1) * 6);
+        
+        const grad = ctx.createRadialGradient(ox, oy, 0, ox, oy, 12);
+        grad.addColorStop(0, 'rgba(167, 139, 250, 0.9)');
+        grad.addColorStop(1, 'rgba(167, 139, 250, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(ox, oy, 12, 0, Math.PI * 2);
+        ctx.fill();
+        
+        ctx.fillStyle = '#c4b5fd';
+        ctx.beginPath();
+        ctx.arc(ox, oy, 4, 0, Math.PI * 2);
+        ctx.fill();
+        
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+        ctx.font = '8px monospace';
+        ctx.fillText(t.summary.substring(0, 10), ox + 10, oy - 8);
+      });
+      
+      // Draw geist ticks (orbiting geist)
+      ticksRef.current.filter(t => t.role === 'geist').slice(-12).forEach((t, i, arr) => {
+        const angle = (i / Math.max(arr.length, 1)) * Math.PI * 2 + frame * 0.01 + Math.PI;
+        const ox = bodies[1].x + Math.cos(angle) * 48;
+        const oy = bodies[1].y + Math.sin(angle) * 48;
+        
+        const grad = ctx.createRadialGradient(ox, oy, 0, ox, oy, 10);
+        grad.addColorStop(0, 'rgba(248, 113, 113, 0.8)');
+        grad.addColorStop(1, 'rgba(248, 113, 113, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(ox, oy, 10, 0, Math.PI * 2);
+        ctx.fill();
+        
+        ctx.fillStyle = '#fca5a5';
+        ctx.beginPath();
+        ctx.arc(ox, oy, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      
+      // Draw cosmos spherai (orbiting cosmos body)
+      Object.values(kernel.spherai).filter(s => s.inCosmos).forEach((s, i, arr) => {
+        const angle = (i / Math.max(arr.length, 1)) * Math.PI * 2 + frame * 0.005;
+        const ox = bodies[2].x + Math.cos(angle) * 46;
+        const oy = bodies[2].y + Math.sin(angle) * 46;
+        
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 1.5;
+        ctx.globalAlpha = 0.6;
+        ctx.beginPath();
+        ctx.arc(ox, oy, 8, 0, Math.PI * 2);
+        ctx.stroke();
+        
+        ctx.fillStyle = 'rgba(52, 211, 153, 0.15)';
+        ctx.fill();
+        
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#34d399';
+        ctx.font = '8px monospace';
+        ctx.fillText(s.name.substring(0, 7), ox + 10, oy + 4);
+      });
+      
+      // Draw blacklist (static zone)
+      kernel.blacklist.forEach((name, i, arr) => {
+        const angle = (i / Math.max(arr.length, 1)) * Math.PI * 2 + frame * 0.002;
+        const ox = W * 0.88 + Math.cos(angle) * 25;
+        const oy = H * 0.12 + Math.sin(angle) * 25;
+        
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.3)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.arc(ox, oy, 8, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.2)';
+        ctx.font = '8px monospace';
+        ctx.fillText(name.substring(0, 6), ox + 10, oy);
+      });
+      
+      // Draw bodies themselves
+      bodies.forEach((b, i) => {
+        const rgb = hexToRgb(b.color);
+        const pulse = Math.sin(frame * 0.05 + i * 2) * 4;
+        
+        // Glow layers
+        for (let g = 4; g > 0; g--) {
+          ctx.fillStyle = `rgba(${rgb}, ${0.02 * g})`;
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, 18 + g * 12 + pulse, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        
+        // Core
+        ctx.fillStyle = b.color;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, 14 + pulse * 0.2, 0, Math.PI * 2);
+        ctx.fill();
+        
+        // Crosshair
+        ctx.strokeStyle = `rgba(${rgb}, 0.3)`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(b.x - 20, b.y);
+        ctx.lineTo(b.x + 20, b.y);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(b.x, b.y - 20);
+        ctx.lineTo(b.x, b.y + 20);
+        ctx.stroke();
+        
+        // Label
+        ctx.fillStyle = b.color;
+        ctx.font = 'bold 10px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(b.name, b.x, b.y + 28);
+        ctx.textAlign = 'left';
+      });
+      
+      // Stats overlay
+      const lastTick = ticksRef.current[ticksRef.current.length - 1];
+      if (lastTick) {
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.6)';
+        ctx.font = '9px monospace';
+        ctx.fillText(`⚡ ${lastTick.gravity?.toFixed(2) || '1.00'} · ${lastTick.vector || ''}`, 12, H - 12);
+      }
+      
+      ctx.fillStyle = 'rgba(167, 139, 250, 0.4)';
+      ctx.font = '9px monospace';
+      ctx.fillText(`tick: ${kernel.tick} · ${kernel.state} · cosmos: ${kernel.cosmos.length}`, 12, 22);
+    };
+    
+    draw();
+    
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
+  
+  return (
+    <canvas 
+      ref={ref} 
+      width={window.innerWidth} 
+      height={window.innerHeight - 180} 
+      style={{ display: 'block', width: '100%', height: 'calc(100vh - 180px)' }}
+    />
+  );
+}
+
+// ====================== MAIN APP ======================
+function SPHERA() {
+  const kRef = useRef(loadKernel());
+  const [, rerender] = useState(0);
+  const bump = useCallback(() => rerender(n => n + 1), []);
+  
+  const [tab, setTab] = useState('live');
+  const [messages, setMessages] = useState(() => [
+    { role: 'sys', text: `球核 v0.5.1 · tick: ${kRef.current.tick} · cosmos: ${kRef.current.cosmos.length}` }
+  ]);
+  const [ticks, setTicks] = useState([]);
+  const [input, setInput] = useState('');
+  const [thinking, setThinking] = useState(false);
+  const [apiKey, setApiKey] = useState(ANTHROPIC_API_KEY);
+  const [showKeyInput, setShowKeyInput] = useState(false);
+  
+  const chatRef = useRef(null);
+  const spawnRef = useRef(null);
+  const k = kRef.current;
+  
+  useEffect(() => {
+    if (chatRef.current) {
+      chatRef.current.scrollTop = chatRef.current.scrollHeight;
+    }
+  }, [messages.length]);
+  
+  const send = useCallback(async () => {
+    const text = input.trim();
+    if (!text || thinking) return;
+    
+    setInput('');
+    setThinking(true);
+    
+    // User tick
+    const entry = k.send(text);
+    setMessages(m => [...m, { role: 'user', text }]);
+    setTicks(t => [...t, { 
+      summary: text, 
+      gravity: entry.gravity, 
+      vector: entry.vector, 
+      id: entry.id, 
+      role: 'user' 
+    }]);
+    bump();
+    
+    try {
+      // Call geist
+      const raw = await callGeist(k, text, apiKey);
+      const { clean, spawns, drifts, dicts } = parseGeistResponse(raw);
+      
+      if (clean) {
+        const ge = k.geistTick(clean);
+        setMessages(m => [...m, { role: 'kernel', text: clean }]);
+        setTicks(t => [...t, { 
+          summary: clean, 
+          gravity: ge.gravity, 
+          vector: ge.vector, 
+          id: ge.id, 
+          role: 'geist' 
+        }]);
+      }
+      
+      // Process commands
+      spawns.forEach(({ name, purpose }) => {
+        k.spawn(name, purpose);
+        setMessages(m => [...m, { role: 'sphera', text: `✦ spawned: ${name}` }]);
+      });
+      
+      drifts.forEach(d => {
+        k.driftLog.push({ text: d, ts: Date.now() });
+        setMessages(m => [...m, { role: 'drift', text: `⚠ drift: ${d}` }]);
+      });
+      
+      dicts.forEach(({ word, weight }) => {
+        k.addAuthoredWord(word, weight);
+        setMessages(m => [...m, { role: 'dict', text: `📚 added: ${word} = ${weight}` }]);
+      });
+      
+      saveKernel(k);
+    } catch (e) {
+      setMessages(m => [...m, { role: 'err', text: `geist error: ${e.message}` }]);
+    }
+    
+    setThinking(false);
+    bump();
+  }, [input, thinking, apiKey]);
+  
+  const spawnManual = useCallback(name => {
+    if (!name.trim()) return;
+    k.spawn(name.trim(), name.trim());
+    setMessages(m => [...m, { role: 'sphera', text: `✦ ${name.trim()} · embryonic` }]);
+    saveKernel(k);
+    bump();
+  }, []);
+  
+  const handleCommit = useCallback(xf => {
+    k.commitPositions(xf);
+    setMessages(m => [...m, { role: 'kernel', text: `⚡ ${xf.length} positions committed` }]);
+    saveKernel(k);
+    bump();
+  }, []);
+  
+  const saveApiKey = useCallback(key => {
+    try {
+      localStorage.setItem('sphera_anthropic_key', key);
+      setApiKey(key);
+      setShowKeyInput(false);
+    } catch (e) {
+      console.warn('failed to save key', e);
+    }
+  }, []);
+  
+  const roleColors = {
+    user: '#a78bfa',
+    kernel: '#f87171',
+    sphera: '#34d399',
+    sys: '#555',
+    drift: '#facc15',
+    err: '#ef4444',
+    dict: '#60a5fa'
+  };
+  
+  const tabs = [
+    { id: 'live', label: '🌊 LIVE' },
+    { id: 'inspect', label: '⚛ INSPECT' },
+    { id: 'cosmos', label: '🌌 COSMOS' },
+    { id: 'dict', label: '📚 DICT' },
+    { id: 'ledger', label: '⛓ LEDGER' }
+  ];
+  
+  return (
+    <div style={{ 
+      background: '#08000f', 
+      height: '100vh', 
+      display: 'flex', 
+      flexDirection: 'column', 
+      color: '#ccc',
+      fontFamily: 'monospace',
+      overflow: 'hidden'
+    }}>
+      {/* Header */}
+      <div style={{ 
+        display: 'flex', 
+        alignItems: 'center', 
+        gap: 8, 
+        padding: '6px 12px', 
+        borderBottom: '1px solid #180a28',
+        flexShrink: 0
+      }}>
+        <span style={{ fontSize: 16 }}>🦑</span>
+        <span style={{ 
+          background: 'linear-gradient(90deg, #a78bfa, #34d399, #60a5fa)',
+          WebkitBackgroundClip: 'text',
+          WebkitTextFillColor: 'transparent',
+          fontWeight: 'bold',
+          fontSize: 14,
+          letterSpacing: 2
+        }}>
+          SPHERA v0.5.1
+        </span>
+        
+        {/* Tabs */}
+        <div style={{ marginLeft: 12, display: 'flex', gap: 2 }}>
+          {tabs.map(t => (
+            <button
+              key={t.id}
+              onClick={() => setTab(t.id)}
+              style={{
+                background: tab === t.id ? '#180a28' : 'transparent',
+                border: 'none',
+                borderBottom: tab === t.id ? '2px solid #a78bfa' : '2px solid transparent',
+                padding: '4px 8px',
+                color: tab === t.id ? '#a78bfa' : '#444',
+                fontSize: 11,
+                cursor: 'pointer'
+              }}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        
+        {/* Status */}
+        <div style={{ marginLeft: 'auto', display: 'flex', gap: 6, alignItems: 'center' }}>
+          <span style={{ 
+            fontSize: 10, 
+            color: k.state === 'sighted' ? '#34d399' : '#a78bfa',
+            border: '1px solid currentColor',
+            borderRadius: 3,
+            padding: '2px 6px'
+          }}>
+            {k.state}
+          </span>
+          <span style={{ fontSize: 10, color: '#f87171' }}>t:{k.tick}</span>
+          <span style={{ fontSize: 10, color: '#34d399' }}>∞:{k.cosmos.length}</span>
+          
+          {/* API Key button */}
+          <button
+            onClick={() => setShowKeyInput(!showKeyInput)}
+            style={{
+              background: 'transparent',
+              border: '1px solid #2a1a3e',
+              borderRadius: 3,
+              padding: '2px 6px',
+              color: apiKey && apiKey !== 'YOUR_API_KEY_HERE' ? '#34d399' : '#ef4444',
+              fontSize: 10,
+              cursor: 'pointer'
+            }}
+            title={apiKey && apiKey !== 'YOUR_API_KEY_HERE' ? 'API key set' : 'Set API key'}
+          >
+            🔑
+          </button>
+          
+          {/* Checkpoint button */}
+          <button
+            onClick={() => {
+              k.checkpoint();
+              setMessages(m => [...m, { role: 'sys', text: `📀 checkpoint ${k.incarnation}` }]);
+              saveKernel(k);
+              bump();
+            }}
+            style={{
+              background: '#0f0a00',
+              border: '1px solid #2a1a00',
+              borderRadius: 3,
+              padding: '2px 6px',
+              color: '#facc15',
+              fontSize: 10,
+              cursor: 'pointer'
+            }}
+          >
+            📀
+          </button>
+        </div>
+      </div>
+      
+      {/* API Key input (conditional) */}
+      {showKeyInput && (
+        <div style={{
+          padding: '8px 12px',
+          background: '#0a0018',
+          borderBottom: '1px solid #2a1a3e',
+          display: 'flex',
+          gap: 8,
+          alignItems: 'center'
+        }}>
+          <span style={{ fontSize: 11, color: '#a78bfa' }}>Anthropic API Key:</span>
+          <input
+            type="password"
+            defaultValue={apiKey !== 'YOUR_API_KEY_HERE' ? apiKey : ''}
+            placeholder="sk-ant-..."
+            style={{
+              flex: 1,
+              background: '#080010',
+              border: '1px solid #2a1a3e',
+              borderRadius: 4,
+              padding: '4px 8px',
+              color: '#ccc',
+              fontSize: 11,
+              outline: 'none'
+            }}
+            onKeyDown={e => {
+              if (e.key === 'Enter') {
+                saveApiKey(e.target.value);
+              }
+            }}
+          />
+          <button
+            onClick={() => {
+              const input = document.querySelector('input[type="password"]');
+              saveApiKey(input.value);
+            }}
+            style={{
+              background: '#4c1d95',
+              border: 'none',
+              borderRadius: 4,
+              padding: '4px 10px',
+              color: 'white',
+              fontSize: 11,
+              cursor: 'pointer'
+            }}
+          >
+            Save
+          </button>
+        </div>
+      )}
+      
+      {/* Main content */}
+      <div style={{ flex: 1, overflow: 'hidden' }}>
+        {tab === 'live' && (
+          <LiveCanvas kernel={k} ticks={ticks} />
+        )}
+        {tab === 'inspect' && (
+          <div style={{ padding: 12, height: '100%', overflow: 'auto' }}>
+            <VectorInspector kernel={k} onCommit={handleCommit} />
+          </div>
+        )}
+        {tab === 'cosmos' && (
+          <CosmosPanel kernel={k} bump={() => { saveKernel(k); bump(); }} />
+        )}
+        {tab === 'dict' && (
+          <DictionaryPanel kernel={k} bump={() => { saveKernel(k); bump(); }} />
+        )}
+        {tab === 'ledger' && (
+          <LedgerPanel ledger={k.ledger} />
+        )}
+      </div>
+      
+      {/* Footer - Chat & Input */}
+      <div style={{
+        borderTop: '1px solid #180a28',
+        padding: '6px 12px',
+        background: 'rgba(8, 0, 15, 0.98)',
+        flexShrink: 0
+      }}>
+        {/* Message history */}
+        <div
+          ref={chatRef}
+          style={{
+            maxHeight: 70,
+            overflowY: 'auto',
+            marginBottom: 6,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 2
+          }}
+        >
+          {messages.slice(-8).map((m, i) => (
+            <div key={i} style={{ fontSize: 10, color: roleColors[m.role] || '#555' }}>
+              <span style={{ opacity: 0.5, fontSize: 8, marginRight: 4 }}>
+                {m.role}:
+              </span>
+              {m.text}
+            </div>
+          ))}
+        </div>
+        
+        {/* Hanzi quick buttons */}
+        <div style={{
+          display: 'flex',
+          gap: 4,
+          marginBottom: 6,
+          alignItems: 'center',
+          flexWrap: 'wrap'
+        }}>
+          {Object.entries(HANZI_CORE).map(([ch, g]) => (
+            <button
+              key={ch}
+              onClick={() => setInput(i => i + ch)}
+              style={{
+                background: '#0d0018',
+                border: '1px solid #2a1a3e',
+                borderRadius: 3,
+                padding: '2px 6px',
+                color: '#facc15',
+                fontSize: 14,
+                cursor: 'pointer',
+                lineHeight: 1.2
+              }}
+            >
+              {ch}<sup style={{ fontSize: 7, color: '#555', marginLeft: 1 }}>{g}</sup>
+            </button>
+          ))}
+          
+          {/* Spawn input */}
+          <div style={{ marginLeft: 'auto', display: 'flex', gap: 4 }}>
+            <input
+              ref={spawnRef}
+              placeholder="spawn name..."
+              onKeyDown={e => {
+                if (e.key === 'Enter' && spawnRef.current?.value) {
+                  spawnManual(spawnRef.current.value);
+                  spawnRef.current.value = '';
+                }
+              }}
+              style={{
+                width: 110,
+                background: '#0d0018',
+                border: '1px solid #2a1a3e',
+                borderRadius: 4,
+                padding: '4px 8px',
+                color: '#ccc',
+                fontSize: 11,
+                outline: 'none'
+              }}
+            />
+            <button
+              onClick={() => {
+                if (spawnRef.current?.value) {
+                  spawnManual(spawnRef.current.value);
+                  spawnRef.current.value = '';
+                }
+              }}
+              style={{
+                background: '#041a0a',
+                border: '1px solid #34d39933',
+                borderRadius: 4,
+                padding: '4px 10px',
+                color: '#34d399',
+                fontSize: 11,
+                cursor: 'pointer'
+              }}
+            >
+              ✦ SPAWN
+            </button>
+          </div>
+        </div>
+        
+        {/* Main input */}
+        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          <span style={{ fontSize: 12, color: '#a78bfa', flexShrink: 0 }}>球核▶</span>
+          <input
+            value={input}
+            onChange={e => setInput(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && send()}
+            placeholder={thinking ? 'geist thinking...' : 'feed the kernel...'}
+            disabled={thinking}
+            style={{
+              flex: 1,
+              background: thinking ? '#0a000f' : '#0d0018',
+              border: '1px solid #2a1a3e',
+              borderRadius: 4,
+              padding: '8px 12px',
+              color: '#e2e8f0',
+              fontSize: 13,
+              outline: 'none'
+            }}
+          />
+          <button
+            onClick={send}
+            disabled={thinking}
+            style={{
+              background: thinking ? '#1a0a2e' : '#4c1d95',
+              border: 'none',
+              borderRadius: 4,
+              padding: '8px 16px',
+              color: thinking ? '#555' : '#e9d5ff',
+              fontSize: 13,
+              cursor: thinking ? 'not-allowed' : 'pointer',
+              flexShrink: 0
+            }}
+          >
+            {thinking ? '◌' : 'TICK 🦑'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<SPHERA/>);
+</script>
+</body>
+</html>

@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>SQDVM · semantic field visualizer (with feedback)</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background: #0a0c0e;
+            color: #ddd;
+            font-family: 'Courier New', monospace;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+        #canvas {
+            flex: 1;
+            display: block;
+            width: 100%;
+            background: #0a0c0e;
+            cursor: crosshair;
+        }
+        #controls {
+            background: #15181c;
+            border-top: 1px solid #3e4a5a;
+            padding: 12px 16px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 12px;
+            align-items: center;
+            font-size: 13px;
+        }
+        input, button, select {
+            background: #1e2429;
+            border: 1px solid #3e4a5a;
+            color: #ddd;
+            padding: 6px 10px;
+            border-radius: 4px;
+            font-family: inherit;
+            font-size: 13px;
+        }
+        button {
+            background: #2a333d;
+            border-color: #5f7a9a;
+            color: #bcd5ff;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        button:hover { background: #3e4f5e; }
+        .status {
+            display: flex;
+            gap: 20px;
+            margin-left: auto;
+            color: #8aa9cc;
+        }
+        .status span { color: #f0b; }
+        #glyphDisplay {
+            background: #1a1f24;
+            border: 1px dashed #5f7a9a;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            color: #8aa9cc;
+            max-width: 300px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        #actionLog {
+            background: #15181c;
+            border-top: 1px solid #3e4a5a;
+            padding: 4px 12px;
+            font-size: 11px;
+            color: #9ab;
+            height: 24px;
+            overflow: hidden;
+            white-space: nowrap;
+        }
+        .small { font-size: 11px; color: #6f8faf; }
+    </style>
+</head>
+<body>
+    <canvas id="canvas" width="1000" height="500"></canvas>
+
+    <div id="controls">
+        <input id="injectInput" placeholder="token(s) to inject..." size="20" />
+        <button id="injectBtn">INJECT</button>
+        <button id="fieldStepBtn">FIELD STEP</button>
+        <button id="entropyStepBtn">ENTROPY STEP</button>
+
+        <input id="squishInput" placeholder="squish name" size="12" />
+        <button id="squishBtn">CREATE SQUISH</button>
+
+        <button id="cloneBtn">CLONE</button>
+        <button id="telemetryBtn">TELEMETRY</button>
+        <button id="glyphBtn">SHOW GLYPH</button>
+
+        <div class="status">
+            <div>⚫ <span id="tick">0</span></div>
+            <div>⚪ <span id="nodeCount">0</span></div>
+            <div>🌀 <span id="squishCount">0</span></div>
+            <div>🎲 <span id="entropy">deadbeef</span></div>
+        </div>
+    </div>
+    <div id="glyphDisplay" title="current glyph"></div>
+    <div id="actionLog">✔ ready</div>
+
+    <script>
+        (function() {
+            // ---------- deterministic hash (djb2) ----------
+            function hash(str) {
+                let h = 5381;
+                for (let i = 0; i < str.length; i++) {
+                    h = (h * 33) ^ str.charCodeAt(i);
+                    h >>>= 0;
+                }
+                return h >>> 0;
+            }
+
+            // ---------- SQDVM KERNEL ----------
+            class SQDVM {
+                constructor(seed = 0xdeadbeef) {
+                    this.SEED = seed >>> 0;
+                    this.ENTROPY = this.SEED;
+                    this.TICK = 0;
+                    this.NODES = new Map();           // token -> { mass, pos, vel, entropy_weight }
+                    this.EDGES = new Map();           // "a,b" -> weight (symmetric)
+                    this.SQUISHES = [];                // list of { name, entropy_bias }
+                    this.RECENT = [];                   // last 5 tokens
+                    this.CLONES = [];
+                }
+
+                // ---- deterministic PRNG ----
+                RAND() {
+                    this.ENTROPY ^= this.ENTROPY << 13;
+                    this.ENTROPY ^= this.ENTROPY >> 17;
+                    this.ENTROPY ^= this.ENTROPY << 5;
+                    this.ENTROPY >>>= 0;
+                    return this.ENTROPY;
+                }
+
+                // ---- hash to 3D position (deterministic) ----
+                HASH3D(token) {
+                    let h = hash(token) ^ this.ENTROPY;
+                    h >>>= 0;
+                    const x = Math.sin(h * 0.01) * 8;
+                    const y = Math.cos(h * 0.012) * 8;
+                    const z = Math.sin(h * 0.013 + 1) * 8;
+                    return [x, y, z];
+                }
+
+                // ---- weight of a token under a squish (deterministic) ----
+                WEIGHT(squishName, token) {
+                    const h = hash(squishName + ':' + token) & 0xffff;
+                    return 1 + (h / 65535) * 2;   // between 1 and 3
+                }
+
+                // ---- bias overlap between two tokens ----
+                BIAS_OVERLAP(a, b) {
+                    let total = 1.0;
+                    for (let s of this.SQUISHES) {
+                        const wa = this.WEIGHT(s.name, a);
+                        const wb = this.WEIGHT(s.name, b);
+                        total += wa * wb;
+                    }
+                    return total;
+                }
+
+                // ---- gravity between two tokens (returns scalar) ----
+                GRAVITY(a, b) {
+                    const nodeA = this.NODES.get(a);
+                    const nodeB = this.NODES.get(b);
+                    if (!nodeA || !nodeB) return 0;
+                    const m1 = nodeA.mass;
+                    const m2 = nodeB.mass;
+                    const dx = nodeB.pos[0] - nodeA.pos[0];
+                    const dy = nodeB.pos[1] - nodeA.pos[1];
+                    const dz = nodeB.pos[2] - nodeA.pos[2];
+                    const dist = Math.sqrt(dx*dx + dy*dy + dz*dz) + 1e-4;
+                    const base = (m1 * m2) / (dist * dist);
+                    const bias = this.BIAS_OVERLAP(a, b);
+                    return base * bias;
+                }
+
+                // ---- inject tokens from text ----
+                INJECT(text) {
+                    const tokens = text.toLowerCase().split(/[^\w']+/).filter(t => t.length > 0);
+                    for (let t of tokens) {
+                        this.STEP_TOKEN(t);
+                    }
+                    return tokens.length;
+                }
+
+                // ---- step a single token ----
+                STEP_TOKEN(t) {
+                    this.TICK++;
+                    this.RAND();   // advance entropy
+
+                    let node = this.NODES.get(t);
+                    if (!node) {
+                        // create new sphere
+                        const pos = this.HASH3D(t);
+                        node = {
+                            mass: 1,
+                            pos: pos,
+                            vel: [0, 0, 0],
+                            entropy_weight: 1
+                        };
+                        this.NODES.set(t, node);
+                    } else {
+                        node.mass += 1;
+                        node.entropy_weight += (this.RAND() % 3) + 1;
+                    }
+
+                    // co‑occurrence update with recent window
+                    for (let r of this.RECENT) {
+                        if (r === t) continue;
+                        const key1 = t + ',' + r;
+                        const key2 = r + ',' + t;
+                        const w = (this.EDGES.get(key1) || 0) + 1;
+                        this.EDGES.set(key1, w);
+                        this.EDGES.set(key2, w);
+                    }
+
+                    // update recent window
+                    this.RECENT.push(t);
+                    if (this.RECENT.length > 5) this.RECENT.shift();
+                }
+
+                // ---- global field step (gravity) ----
+                FIELD_STEP() {
+                    const tokens = Array.from(this.NODES.keys());
+                    // compute forces
+                    const forces = new Map();
+                    for (let a of tokens) {
+                        forces.set(a, [0, 0, 0]);
+                    }
+                    for (let i = 0; i < tokens.length; i++) {
+                        for (let j = i+1; j < tokens.length; j++) {
+                            const a = tokens[i], b = tokens[j];
+                            const f = this.GRAVITY(a, b);
+                            const nodeA = this.NODES.get(a);
+                            const nodeB = this.NODES.get(b);
+                            const dx = nodeB.pos[0] - nodeA.pos[0];
+                            const dy = nodeB.pos[1] - nodeA.pos[1];
+                            const dz = nodeB.pos[2] - nodeA.pos[2];
+                            const dist = Math.sqrt(dx*dx + dy*dy + dz*dz) + 1e-4;
+                            const dir = [dx/dist, dy/dist, dz/dist];
+                            const forceA = forces.get(a);
+                            const forceB = forces.get(b);
+                            forceA[0] += dir[0] * f;
+                            forceA[1] += dir[1] * f;
+                            forceA[2] += dir[2] * f;
+                            forceB[0] -= dir[0] * f;
+                            forceB[1] -= dir[1] * f;
+                            forceB[2] -= dir[2] * f;
+                        }
+                    }
+                    // apply forces to velocities and update positions
+                    for (let [t, force] of forces) {
+                        const node = this.NODES.get(t);
+                        node.vel[0] += force[0] * 0.1;   // increased from 0.01
+                        node.vel[1] += force[1] * 0.1;
+                        node.vel[2] += force[2] * 0.1;
+                        // light damping so motion is visible
+                        node.vel[0] *= 0.95;
+                        node.vel[1] *= 0.95;
+                        node.vel[2] *= 0.95;
+                        node.pos[0] += node.vel[0];
+                        node.pos[1] += node.vel[1];
+                        node.pos[2] += node.vel[2];
+                        // soft boundary wrap
+                        const limit = 20;
+                        for (let k = 0; k < 3; k++) {
+                            if (node.pos[k] > limit) node.pos[k] = -limit;
+                            if (node.pos[k] < -limit) node.pos[k] = limit;
+                        }
+                    }
+                }
+
+                // ---- entropy step: add squish biases ----
+                ENTROPY_STEP() {
+                    for (let s of this.SQUISHES) {
+                        this.ENTROPY = (this.ENTROPY + s.entropy_bias) >>> 0;
+                    }
+                }
+
+                // ---- create a squish ----
+                CREATE_SQUISH(name) {
+                    const entropy_bias = this.RAND() % 100;
+                    this.SQUISHES.push({ name, entropy_bias });
+                }
+
+                // ---- deterministic clone ----
+                CLONE() {
+                    const child = new SQDVM( (this.ENTROPY ^ (this.SEED << 5)) >>> 0 );
+                    // deep copy NODES
+                    for (let [k, v] of this.NODES) {
+                        child.NODES.set(k, {
+                            mass: v.mass,
+                            pos: v.pos.slice(),
+                            vel: v.vel.slice(),
+                            entropy_weight: v.entropy_weight
+                        });
+                    }
+                    // deep copy EDGES
+                    for (let [k, v] of this.EDGES) {
+                        child.EDGES.set(k, v);
+                    }
+                    child.SQUISHES = this.SQUISHES.map(s => ({ name: s.name, entropy_bias: s.entropy_bias }));
+                    child.RECENT = this.RECENT.slice();
+                    child.TICK = 0;            // clone starts at tick 0
+                    return child;
+                }
+
+                // ---- telemetry between this and another kernel ----
+                TELEMETRY(other) {
+                    const sumMass = (nodes) => {
+                        let s = 0;
+                        for (let n of nodes.values()) s += n.mass;
+                        return s;
+                    };
+                    return {
+                        delta_nodes: other.NODES.size - this.NODES.size,
+                        delta_entropy: (other.ENTROPY - this.ENTROPY) >>> 0,
+                        delta_mass: sumMass(other.NODES) - sumMass(this.NODES)
+                    };
+                }
+
+                // ---- glyph encoding (seed + hash of nodes/edges + squish names) ----
+                GLYPH() {
+                    let h = 0;
+                    for (let [k, v] of this.NODES) {
+                        h ^= hash(k) * v.mass;
+                        h >>>= 0;
+                    }
+                    for (let [k, v] of this.EDGES) {
+                        h ^= hash(k) * v;
+                        h >>>= 0;
+                    }
+                    const squishNames = this.SQUISHES.map(s => s.name).join(',');
+                    return `${this.SEED.toString(16)}-${h.toString(16)}-${squishNames}`;
+                }
+            }
+
+            // ---------- kernel instance ----------
+            const kernel = new SQDVM(0xdeadbeef);
+
+            // ---------- canvas & drawing ----------
+            const canvas = document.getElementById('canvas');
+            const ctx = canvas.getContext('2d');
+            const actionLog = document.getElementById('actionLog');
+
+            function resizeCanvas() {
+                canvas.width = canvas.clientWidth;
+                canvas.height = canvas.clientHeight;
+            }
+            window.addEventListener('resize', resizeCanvas);
+            resizeCanvas();
+
+            function project(pos) {
+                const [x, y, z] = pos;
+                const scale = 300 / (300 + z + 20);
+                const cx = canvas.width / 2;
+                const cy = canvas.height / 2;
+                return {
+                    x: cx + x * 25 * scale,
+                    y: cy + y * 25 * scale,
+                    scale: scale
+                };
+            }
+
+            // draw everything
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = '#0a0c0e';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                // draw edges
+                ctx.lineWidth = 1;
+                const drawn = new Set();
+                for (let [key, weight] of kernel.EDGES) {
+                    const [a, b] = key.split(',');
+                    if (drawn.has(b+','+a)) continue;
+                    drawn.add(key);
+                    const nodeA = kernel.NODES.get(a);
+                    const nodeB = kernel.NODES.get(b);
+                    if (!nodeA || !nodeB) continue;
+                    const pA = project(nodeA.pos);
+                    const pB = project(nodeB.pos);
+                    const alpha = Math.min(weight / 5, 0.4);
+                    ctx.strokeStyle = `rgba(170, 140, 250, ${alpha})`;
+                    ctx.beginPath();
+                    ctx.moveTo(pA.x, pA.y);
+                    ctx.lineTo(pB.x, pB.y);
+                    ctx.stroke();
+                }
+
+                // draw nodes
+                for (let [token, node] of kernel.NODES) {
+                    const p = project(node.pos);
+                    const r = (3 + Math.log(node.mass + 1) * 3) * p.scale;
+                    const hue = (hash(token) % 360);
+
+                    // glow
+                    const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 3);
+                    grad.addColorStop(0, `hsla(${hue}, 80%, 70%, 0.6)`);
+                    grad.addColorStop(1, `hsla(${hue}, 80%, 70%, 0)`);
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, r * 3, 0, Math.PI*2);
+                    ctx.fill();
+
+                    // core
+                    ctx.fillStyle = `hsl(${hue}, 80%, 70%)`;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, r, 0, Math.PI*2);
+                    ctx.fill();
+
+                    // label
+                    if (p.scale > 0.25) {
+                        ctx.fillStyle = '#fff';
+                        ctx.font = '10px monospace';
+                        ctx.textAlign = 'center';
+                        ctx.fillText(token.length > 6 ? token.substr(0,6) : token, p.x, p.y - r - 4);
+                    }
+                }
+
+                // update status
+                document.getElementById('tick').innerText = kernel.TICK;
+                document.getElementById('nodeCount').innerText = kernel.NODES.size;
+                document.getElementById('squishCount').innerText = kernel.SQUISHES.length;
+                document.getElementById('entropy').innerText = kernel.ENTROPY.toString(16).padStart(8,'0');
+            }
+
+            function animate() {
+                draw();
+                requestAnimationFrame(animate);
+            }
+            animate();
+
+            // ---------- UI with feedback ----------
+            function log(msg) {
+                actionLog.innerText = '✔ ' + msg;
+            }
+
+            document.getElementById('injectBtn').addEventListener('click', () => {
+                const txt = document.getElementById('injectInput').value.trim();
+                if (txt) {
+                    const n = kernel.INJECT(txt);
+                    log(`injected ${n} token(s)`);
+                    document.getElementById('injectInput').value = '';
+                }
+            });
+
+            document.getElementById('fieldStepBtn').addEventListener('click', () => {
+                kernel.FIELD_STEP();
+                log(`field step #${kernel.TICK} – particles moved`);
+            });
+
+            document.getElementById('entropyStepBtn').addEventListener('click', () => {
+                kernel.ENTROPY_STEP();
+                log(`entropy step – new entropy ${kernel.ENTROPY.toString(16)}`);
+                // visual flash
+                canvas.style.transition = 'background 0.1s';
+                canvas.style.background = '#2a3344';
+                setTimeout(() => canvas.style.background = '', 100);
+            });
+
+            document.getElementById('squishBtn').addEventListener('click', () => {
+                const name = document.getElementById('squishInput').value.trim();
+                if (name) {
+                    kernel.CREATE_SQUISH(name);
+                    log(`squish "${name}" created (bias will affect gravity)`);
+                    document.getElementById('squishInput').value = '';
+                }
+            });
+
+            document.getElementById('cloneBtn').addEventListener('click', () => {
+                const clone = kernel.CLONE();
+                kernel.CLONES.push(clone);
+                log(`cloned kernel #${kernel.CLONES.length} with seed ${clone.SEED.toString(16)}`);
+                alert(`Clone #${kernel.CLONES.length} created.\nSeed: ${clone.SEED.toString(16)}\nTick: 0 (diverges from now on)`);
+            });
+
+            document.getElementById('telemetryBtn').addEventListener('click', () => {
+                if (kernel.CLONES.length === 0) {
+                    alert('No clones yet.');
+                    return;
+                }
+                const last = kernel.CLONES[kernel.CLONES.length-1];
+                const t = kernel.TELEMETRY(last);
+                log(`telemetry: Δnodes=${t.delta_nodes}, Δentropy=${t.delta_entropy}, Δmass=${t.delta_mass}`);
+                alert(`Telemetry (current vs last clone):\nΔnodes: ${t.delta_nodes}\nΔentropy: ${t.delta_entropy}\nΔmass: ${t.delta_mass}`);
+            });
+
+            document.getElementById('glyphBtn').addEventListener('click', () => {
+                const glyph = kernel.GLYPH();
+                document.getElementById('glyphDisplay').innerText = glyph;
+                navigator.clipboard?.writeText(glyph);
+                log(`glyph copied: ${glyph.substring(0,30)}…`);
+            });
+
+            // Enter shortcuts
+            document.getElementById('injectInput').addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') document.getElementById('injectBtn').click();
+            });
+            document.getElementById('squishInput').addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') document.getElementById('squishBtn').click();
+            });
+
+            log('kernel ready');
+        })();
+    </script>
+</body>
+</html>

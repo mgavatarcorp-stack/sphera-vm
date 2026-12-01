@@ -1,0 +1,1568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>✦ SQUIDVM v0.7 ✦ CRYSTAL SEED ✦ LEDGER MINING ✦</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=VT323&family=Bungee&family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --hot-pink: #ff006e;
+      --electric-blue: #3a86ff;
+      --acid-green: #ccff00;
+      --deep-purple: #6a0dad;
+      --napster-orange: #ff6b00;
+      --bg: #0a0010;
+      --star-white: #ffffcc;
+      --teal: #00ffcc;
+      --blood: #ff0033;
+      --crystal: #aa80ff;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      font-family: 'VT323', monospace;
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+      cursor: crosshair;
+    }
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      z-index: 998;
+      pointer-events: none;
+      background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.1) 2px, rgba(0,0,0,0.1) 4px);
+    }
+
+    /* MARQUEE */
+    #marquee-wrap {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 300;
+      background: linear-gradient(90deg, #ff006e, #6a0dad, #3a86ff, #ff6b00, #ccff00, #ff006e);
+      background-size: 400%;
+      animation: gradshift 3s linear infinite;
+      padding: 4px 0;
+      border-bottom: 2px solid #fff;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    @keyframes gradshift { 0% { background-position: 0%; } 100% { background-position: 400%; } }
+    #marquee-inner {
+      display: inline-block;
+      animation: marquee 22s linear infinite;
+      font-size: 16px;
+      color: #fff;
+      text-shadow: 0 0 8px #fff, 0 0 16px var(--hot-pink);
+      letter-spacing: 2px;
+    }
+    @keyframes marquee { 0% { transform: translateX(100vw); } 100% { transform: translateX(-100%); } }
+
+    /* TOOLBAR */
+    #toolbar {
+      position: fixed;
+      top: 28px;
+      left: 0;
+      right: 0;
+      z-index: 290;
+      height: 48px;
+      background: rgba(10, 0, 16, 0.98);
+      border-bottom: 2px solid var(--hot-pink);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 0 10px;
+    }
+    .nap-logo {
+      font-family: 'Bungee', sans-serif;
+      font-size: 18px;
+      background: linear-gradient(90deg, var(--hot-pink), var(--napster-orange));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-right: 10px;
+      letter-spacing: 2px;
+      white-space: nowrap;
+    }
+    .tb-btn {
+      font-size: 14px;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--acid-green);
+      padding: 3px 8px;
+      cursor: pointer;
+      transition: all 0.15s;
+      letter-spacing: 1px;
+      white-space: nowrap;
+    }
+    .tb-btn:hover { border-color: var(--acid-green); background: rgba(204, 255, 0, 0.08); text-shadow: 0 0 8px var(--acid-green); }
+    .tb-btn.hot { color: var(--hot-pink); }
+    .tb-btn.hot:hover { border-color: var(--hot-pink); background: rgba(255, 0, 110, 0.08); }
+    .tb-btn.blue { color: var(--electric-blue); }
+    .tb-btn.blue:hover { border-color: var(--electric-blue); }
+    .tb-btn.crystal { color: var(--crystal); }
+    .tb-btn.crystal:hover { border-color: var(--crystal); background: rgba(170, 128, 255, 0.08); }
+    #st-pills {
+      display: flex;
+      gap: 6px;
+      margin-left: auto;
+      align-items: center;
+    }
+    .pill {
+      font-size: 12px;
+      padding: 1px 6px;
+      border: 1px solid;
+      white-space: nowrap;
+    }
+    .pill.blind { color: var(--teal); border-color: var(--teal); }
+    .pill.sighted { color: var(--acid-green); border-color: var(--acid-green); animation: sightpulse 0.7s ease-in-out infinite alternate; }
+    .pill.orange { color: var(--napster-orange); border-color: var(--napster-orange); }
+    .pill.pink { color: var(--hot-pink); border-color: var(--hot-pink); }
+    .pill.crystal { color: var(--crystal); border-color: var(--crystal); }
+    @keyframes sightpulse { from { box-shadow: 0 0 4px var(--acid-green); } to { box-shadow: 0 0 20px var(--acid-green), 0 0 40px var(--acid-green); } }
+
+    canvas { position: fixed; top: 0; left: 0; z-index: 0; }
+
+    /* LEFT PANEL */
+    #left-panel {
+      position: fixed;
+      left: 10px;
+      top: 84px;
+      bottom: 160px;
+      width: 210px;
+      z-index: 150;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      overflow-y: auto;
+    }
+    #left-panel::-webkit-scrollbar { width: 3px; }
+    #left-panel::-webkit-scrollbar-thumb { background: var(--hot-pink); }
+    .panel-box {
+      background: rgba(10, 0, 20, 0.95);
+      border: 1px solid;
+      padding: 8px;
+      box-shadow: 0 0 10px rgba(255, 0, 110, 0.15);
+      backdrop-filter: blur(1px);
+    }
+    .panel-box.pink-border { border-color: var(--hot-pink); }
+    .panel-box.green-border { border-color: var(--acid-green); }
+    .panel-box.blue-border { border-color: var(--electric-blue); }
+    .panel-box.purple-border { border-color: var(--crystal); }
+    .panel-box h3 {
+      font-size: 11px;
+      margin-bottom: 5px;
+      letter-spacing: 2px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      padding-bottom: 3px;
+    }
+    .panel-box h3.pink { color: var(--hot-pink); }
+    .panel-box h3.green { color: var(--acid-green); }
+    .panel-box h3.blue { color: var(--electric-blue); }
+    .panel-box h3.purple { color: var(--crystal); }
+
+    .tom-avi {
+      width: 56px;
+      height: 56px;
+      border: 2px solid var(--hot-pink);
+      margin: 0 auto 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      animation: tomwave 3s ease-in-out infinite;
+      box-shadow: 0 0 14px var(--hot-pink);
+    }
+    @keyframes tomwave { 0%,100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+    .tom-name { font-size: 18px; color: var(--star-white); text-align: center; text-shadow: 0 0 8px var(--hot-pink); }
+    .tom-mood { font-size: 11px; color: var(--acid-green); text-align: center; margin: 2px 0; }
+    .online { font-size: 10px; color: #0f0; text-align: center; animation: blink 1s step-end infinite; }
+    @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0; } }
+
+    .seed-display {
+      font-size: 10px;
+      color: var(--crystal);
+      word-break: break-all;
+      text-align: center;
+      background: rgba(0,0,0,0.3);
+      padding: 4px;
+      margin-top: 4px;
+    }
+
+    .crystal-item {
+      font-size: 11px;
+      color: var(--crystal);
+      border-left: 2px solid var(--crystal);
+      padding: 2px 6px;
+      margin: 3px 0;
+    }
+
+    .se {
+      padding: 3px 5px;
+      margin-bottom: 3px;
+      border-left: 2px solid #333;
+      font-size: 12px;
+      transition: border-color 0.3s;
+    }
+    .se.blind { border-color: var(--teal); color: var(--teal); }
+    .se.sighted { border-color: var(--acid-green); color: var(--acid-green); text-shadow: 0 0 5px var(--acid-green); }
+    .se.embryonic { border-color: #333; color: #555; }
+
+    #cfg-display { font-size: 10px; color: var(--crystal); line-height: 1.7; word-break: break-all; }
+    #grammar-sentence { font-size: 13px; color: var(--star-white); margin-top: 4px; border-top: 1px solid rgba(204,136,255,0.2); padding-top: 4px; line-height: 1.5; }
+
+    #physics-display { font-size: 10px; color: var(--teal); line-height: 1.8; }
+
+    /* RIGHT PANEL */
+    #right-panel {
+      position: fixed;
+      right: 10px;
+      top: 84px;
+      bottom: 160px;
+      width: 230px;
+      z-index: 150;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      overflow-y: auto;
+    }
+    #right-panel::-webkit-scrollbar { width: 3px; }
+    #right-panel::-webkit-scrollbar-thumb { background: var(--electric-blue); }
+    .le {
+      padding: 6px;
+      margin-bottom: 4px;
+      border-left: 2px solid var(--electric-blue);
+      font-size: 10px;
+      background: rgba(0,0,20,0.5);
+    }
+    .le .lsq { color: var(--teal); font-size: 9px; word-break: break-all; }
+    .le .lve { color: var(--napster-orange); margin: 1px 0; }
+    .le .lpa { color: var(--star-white); opacity: 0.8; }
+    .le .lsg { color: #444; font-size: 9px; text-align: right; }
+    .le .lph { color: var(--crystal); font-size: 9px; margin-top: 1px; }
+
+    #crystal-inventory {
+      max-height: 100px;
+      overflow-y: auto;
+    }
+
+    /* CENTER TITLE */
+    #center-title {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      top: 86px;
+      z-index: 160;
+      text-align: center;
+      pointer-events: none;
+      animation: floattitle 4s ease-in-out infinite;
+    }
+    @keyframes floattitle { 0%,100% { transform: translateX(-50%) translateY(0); } 50% { transform: translateX(-50%) translateY(-5px); } }
+    #center-title h1 {
+      font-family: 'Bungee', sans-serif;
+      font-size: 28px;
+      color: #fff;
+      position: relative;
+      text-shadow: 0 0 8px var(--hot-pink), 0 0 20px var(--hot-pink), 0 0 50px var(--deep-purple);
+      letter-spacing: 3px;
+    }
+    #center-title h1::before {
+      content: attr(data-text);
+      position: absolute;
+      left: 50%;
+      top: 0;
+      transform: translateX(-50%);
+      color: var(--hot-pink);
+      opacity: 0.5;
+      animation: glitch1 5s infinite;
+      text-shadow: 2px 0 var(--hot-pink);
+    }
+    #center-title h1::after {
+      content: attr(data-text);
+      position: absolute;
+      left: 50%;
+      top: 0;
+      transform: translateX(-50%);
+      color: var(--electric-blue);
+      opacity: 0.4;
+      animation: glitch2 5s 0.1s infinite;
+      text-shadow: -2px 0 var(--electric-blue);
+    }
+    @keyframes glitch1 { 0%,95%,100% { clip-path: none; transform: translateX(-50%); } 96% { clip-path: inset(30% 0 50% 0); transform: translateX(calc(-50% + 3px)); } 98% { clip-path: inset(70% 0 10% 0); transform: translateX(calc(-50% - 2px)); } }
+    @keyframes glitch2 { 0%,95%,100% { clip-path: none; transform: translateX(-50%); } 97% { clip-path: inset(10% 0 70% 0); transform: translateX(calc(-50% - 3px)); } 99% { clip-path: inset(50% 0 30% 0); transform: translateX(calc(-50% + 1px)); } }
+    #center-title .sub {
+      font-size: 16px;
+      color: var(--acid-green);
+      letter-spacing: 4px;
+      text-shadow: 0 0 10px var(--acid-green);
+    }
+    #center-title .chaos {
+      font-size: 12px;
+      color: var(--napster-orange);
+      letter-spacing: 2px;
+      margin-top: 2px;
+    }
+
+    /* SUGGEST BAR */
+    #suggest-bar {
+      position: fixed;
+      bottom: 148px;
+      left: 230px;
+      right: 250px;
+      z-index: 200;
+      display: flex;
+      gap: 4px;
+      padding: 4px 10px;
+      background: rgba(10, 0, 16, 0.95);
+      border-top: 1px solid rgba(170,128,255,0.2);
+      flex-wrap: wrap;
+    }
+    .suggest-chip {
+      font-size: 12px;
+      padding: 2px 8px;
+      border: 1px solid rgba(170,128,255,0.4);
+      color: var(--crystal);
+      cursor: pointer;
+      background: transparent;
+      transition: all 0.15s;
+      font-family: 'VT323', monospace;
+      letter-spacing: 1px;
+    }
+    .suggest-chip:hover { background: rgba(170,128,255,0.15); border-color: var(--crystal); text-shadow: 0 0 8px var(--crystal); }
+    #suggest-label { font-size: 10px; color: #555; align-self: center; white-space: nowrap; }
+
+    /* OUTPUT */
+    #output-wrap {
+      position: fixed;
+      bottom: 52px;
+      left: 230px;
+      right: 250px;
+      height: 96px;
+      z-index: 150;
+      background: rgba(0,0,12,0.95);
+      border: 1px solid rgba(255,0,110,0.25);
+      padding: 5px 10px;
+      overflow-y: auto;
+      border-top: 2px solid var(--hot-pink);
+    }
+    #output-wrap::-webkit-scrollbar { width: 2px; }
+    #output-wrap::-webkit-scrollbar-thumb { background: var(--hot-pink); }
+    .olog { font-size: 13px; line-height: 1.5; padding: 1px 0; }
+    .olog.kernel { color: var(--acid-green); }
+    .olog.sphera { color: var(--teal); }
+    .olog.err { color: var(--blood); }
+    .olog.sys { color: #555; font-size: 11px; }
+    .olog.usr { color: #888; }
+    .olog.cfg { color: var(--crystal); font-style: italic; }
+
+    /* INPUT BAR */
+    #input-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 52px;
+      z-index: 200;
+      background: rgba(10, 0, 16, 0.98);
+      border-top: 2px solid var(--hot-pink);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 12px;
+    }
+    #cmd-in {
+      flex: 1;
+      background: rgba(255,255,255,0.03);
+      color: var(--star-white);
+      border: 1px solid rgba(255,0,110,0.35);
+      padding: 7px 12px;
+      font-family: 'VT323', monospace;
+      font-size: 16px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    #cmd-in:focus { border-color: var(--hot-pink); box-shadow: 0 0 10px rgba(255,0,110,0.25); }
+    #cmd-in::placeholder { color: #333; }
+    .ib-btn {
+      font-family: 'VT323', monospace;
+      font-size: 14px;
+      padding: 5px 12px;
+      border: 2px solid;
+      background: transparent;
+      cursor: pointer;
+      letter-spacing: 1px;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .ib-btn.pink { color: var(--hot-pink); border-color: var(--hot-pink); }
+    .ib-btn.pink:hover { background: var(--hot-pink); color: #000; box-shadow: 0 0 14px var(--hot-pink); }
+    .ib-btn.green { color: var(--acid-green); border-color: var(--acid-green); }
+    .ib-btn.green:hover { background: var(--acid-green); color: #000; }
+    .ib-btn.crystal { color: var(--crystal); border-color: var(--crystal); }
+    .ib-btn.crystal:hover { background: var(--crystal); color: #000; }
+
+    /* CHAOS METER */
+    #chaos-meter {
+      position: fixed;
+      right: 250px;
+      bottom: 52px;
+      width: 16px;
+      top: 84px;
+      z-index: 151;
+      background: rgba(10, 0, 16, 0.95);
+      border-left: 1px solid #222;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 4px 0;
+    }
+    #chaos-fill {
+      width: 8px;
+      background: linear-gradient(to top, var(--acid-green), var(--napster-orange), var(--hot-pink));
+      margin-top: auto;
+      transition: height 0.5s;
+      min-height: 2px;
+      border-radius: 2px;
+    }
+    #chaos-label { font-size: 8px; color: #555; writing-mode: vertical-rl; text-orientation: mixed; letter-spacing: 2px; margin-bottom: 4px; }
+
+    /* BURSTS */
+    .burst {
+      position: fixed;
+      z-index: 400;
+      pointer-events: none;
+      font-family: 'VT323', monospace;
+      font-size: 16px;
+      font-weight: bold;
+      animation: burstup 1.3s ease-out forwards;
+      text-shadow: 0 0 12px currentColor;
+    }
+    @keyframes burstup { 0% { opacity: 1; transform: translateY(0) scale(1); } 100% { opacity: 0; transform: translateY(-90px) scale(1.8); } }
+  </style>
+</head>
+<body>
+
+<div id="marquee-wrap"><div id="marquee-inner">
+  ✦ SQUIDVM v0.7 · CRYSTAL SEED · LEDGER MINING · CRAFT GRAMMAR · PORTALS TO OTHER DIMENSIONS · YOUR WORDS ARE CRYSTALS · THE UNIVERSE IS A MINE · SHARE YOUR SEED · MELT FACES ✦
+</div></div>
+
+<div id="toolbar">
+  <div class="nap-logo">🦑 CRYSTAL·VM</div>
+  <button class="tb-btn hot" onclick="dispatch('/spawn Tom --purpose=your first friend --tone=A4')">+TOM</button>
+  <button class="tb-btn" onclick="dispatch('/checkpoint')">BURN</button>
+  <button class="tb-btn blue" onclick="dispatch('/spherai')">SPHERAI</button>
+  <button class="tb-btn hot" onclick="dispatch('/sight')">👁SIGHT</button>
+  <button class="tb-btn crystal" onclick="dispatch('/craft')">⛏️CRAFT</button>
+  <button class="tb-btn crystal" onclick="dispatch('/seed')">🌱SEED</button>
+  <button class="tb-btn" onclick="dispatch('/export')">XPORT</button>
+  <div id="st-pills">
+    <div class="pill blind" id="st-state">blind</div>
+    <div class="pill orange" id="st-tick">tick:0</div>
+    <div class="pill pink" id="st-inc">inc:1</div>
+    <div class="pill crystal" id="st-cfg">crystals:0</div>
+  </div>
+</div>
+
+<!-- LEFT PANEL -->
+<div id="left-panel">
+  <div class="panel-box pink-border">
+    <div class="tom-avi">🦑</div>
+    <div class="tom-name">SQUID TOM</div>
+    <div class="tom-mood" id="tom-mood">mood: crystal miner</div>
+    <div class="online">● KERNEL ONLINE</div>
+    <div class="seed-display" id="seed-display">seed: loading...</div>
+  </div>
+  <div class="panel-box green-border">
+    <h3 class="green">⚡ SPHERAI</h3>
+    <div id="spherai-list" style="color:#555;font-size:11px;">none yet</div>
+  </div>
+  <div class="panel-box purple-border">
+    <h3 class="purple">🧬 GRAMMAR CRYSTALS</h3>
+    <div id="crystal-inventory"></div>
+  </div>
+  <div class="panel-box blue-border">
+    <h3 class="blue">⚛ PHYSICS PARAMS</h3>
+    <div id="physics-display">initializing...</div>
+  </div>
+</div>
+
+<!-- CENTER TITLE -->
+<div id="center-title">
+  <h1 data-text="CRYSTAL SEED v0.7">CRYSTAL SEED v0.7</h1>
+  <div class="sub">LEDGER → CRYSTALS → DIMENSIONS</div>
+  <div class="chaos" id="chaos-readout">chaos: 0.000 · dimension: normal · crystals: 0</div>
+</div>
+
+<!-- RIGHT PANEL -->
+<div id="right-panel">
+  <div style="font-size:12px;color:var(--electric-blue);letter-spacing:2px;padding:2px 0;">⛓ LEDGER FEED</div>
+  <div id="ledger-feed" style="color:#555;font-size:10px;">empty</div>
+  <div style="font-size:12px;color:var(--crystal);letter-spacing:2px;padding:2px 0;margin-top:6px;">💎 CRYSTAL INVENTORY</div>
+  <div id="crystal-inventory-right" style="color:var(--crystal);font-size:10px;"></div>
+</div>
+
+<!-- CHAOS METER -->
+<div id="chaos-meter">
+  <div id="chaos-label">CHAOS</div>
+  <div id="chaos-fill" style="height:2px;"></div>
+</div>
+
+<!-- SUGGEST BAR -->
+<div id="suggest-bar">
+  <span id="suggest-label">CRYSTAL SUGGESTIONS▶</span>
+  <div id="suggest-chips"></div>
+</div>
+
+<!-- OUTPUT -->
+<div id="output-wrap"></div>
+
+<!-- INPUT -->
+<div id="input-bar">
+  <div style="font-size:12px;color:var(--hot-pink);letter-spacing:1px;">⚡CRYSTAL▶</div>
+  <input id="cmd-in" type="text" placeholder="type or pick a crystal suggestion...">
+  <button class="ib-btn pink" id="tick-btn">TICK🦑</button>
+  <button class="ib-btn green" onclick="dispatch('/checkpoint')">CKPT</button>
+  <button class="ib-btn crystal" onclick="dispatch('/craft')">⛏️CRAFT</button>
+  <div style="display:flex;align-items:center;gap:4px;margin-left:4px;">
+    <span style="font-size:11px;color:#555;">VOL</span>
+    <input type="range" id="vol-sl" min="0" max="100" value="55" style="width:60px;accent-color:var(--hot-pink);">
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════
+// SQUIDVM v0.7 — CRYSTAL SEED EDITION
+// LEDGER → PHYSICS → GRAMMAR → CRYSTALS → DIMENSIONS
+// ═══════════════════════════════════════════════════════════════════
+
+const SIGHTED_THRESHOLD = 1057;
+let kernel;
+
+// ── Hash and Seed Utilities ──
+function sqHash(input) {
+  let h = 0x6b8b4567n;
+  const mul = 0x9e3779b97f4a7c15n;
+  const str = String(input);
+  for (let i = 0; i < str.length; i++) {
+    h = (h * mul) & 0xffffffffffffffffn;
+    h ^= BigInt(str.charCodeAt(i));
+  }
+  return h.toString(16).padStart(16, '0');
+}
+function makeSQD(prefix, content) {
+  const h = sqHash(content + Date.now() + Math.random()).substring(0,8).toUpperCase();
+  const ts = Math.floor(Date.now()/1000);
+  const n = Math.random().toString(16).substring(2,6).toUpperCase();
+  return `SQD-${prefix}-${h}-${ts}-${n}`;
+}
+function extractVector(t) {
+  const words = t.toLowerCase().replace(/[^a-z\u4e00-\u9fff ]/g,' ').split(/\s+/).filter(w=>w.length>3);
+  const sorted = [...new Set(words)].sort((a,b)=>b.length-a.length);
+  return sorted.slice(0,3).join(',') || 'tick,event,log';
+}
+
+// ── CRYSTAL (Craftable Grammar Items) ──
+class Crystal {
+  constructor(adj, noun, effect) {
+    this.id = makeSQD('CRY', adj+noun+Date.now());
+    this.adj = adj;
+    this.noun = noun;
+    this.effect = effect; // e.g., 'gravity', 'softening', 'resonance'
+    this.created = Date.now();
+  }
+  describe() { return `${this.adj} ${this.noun} crystal`; }
+}
+
+// ── DIMENSIONS ──
+const DIMENSIONS = {
+  NORMAL: { name: 'normal', G: 700, softening: 28, trailLength: 80, decay: 0.9998, resonance: 0 },
+  INVERTED: { name: 'inverted', G: -700, softening: 50, trailLength: 40, decay: 0.999, resonance: 0.02 },
+  CHAOTIC: { name: 'chaotic', G: 1200, softening: 10, trailLength: 120, decay: 0.9999, resonance: 0.05 },
+  CRYSTAL: { name: 'crystal', G: 400, softening: 80, trailLength: 200, decay: 0.9995, resonance: 0.01 },
+};
+
+// ── CONTEXT-FREE GRAMMAR ENGINE (with crystal crafting) ──
+class CFGEngine {
+  constructor(seed) {
+    this.nouns = new Set(['kernel','sphera','squid','body','ledger','tick','crystal','dimension']);
+    this.verbs = new Set(['spawn','observe','collapse','orbit','pulse','emit','craft','mine']);
+    this.adjectives = new Set(['chaotic','deep','sighted','blind','recursive','sonic','crystal','inverted']);
+    this.proper = new Set(['Tom','Napster','Genesis','Kernel']);
+    this.rules = [];
+    this.crystals = []; // crafted items
+    this.seed = seed || 'default';
+    this.rebuildRules();
+  }
+
+  // Ingest a ledger vector
+  ingest(vector, payload) {
+    const words = (vector + ' ' + payload).toLowerCase().replace(/[^a-z ]/g,' ').split(/\s+/).filter(w=>w.length>2);
+    words.forEach(w => {
+      if (['spawn','tick','sight','emit','collapse','orbit','pulse','observe','craft','mine','portal'].includes(w)) this.verbs.add(w);
+      else if (['chaotic','blind','sighted','deep','recursive','sonic','crystal','inverted','normal'].includes(w)) this.adjectives.add(w);
+      else if (w.length > 4) this.nouns.add(w);
+    });
+    this.rebuildRules();
+  }
+
+  rebuildRules() {
+    const N = [...this.nouns];
+    const V = [...this.verbs];
+    const A = [...this.adjectives];
+    this.rules = [
+      ...V.slice(0,4).map(v => ({ pattern: `${v} ${N[Math.floor(Math.random()*N.length)]}`, weight: 1 })),
+      ...V.slice(0,3).map(v => ({ pattern: `${v} ${A[Math.floor(Math.random()*A.length)]} ${N[Math.floor(Math.random()*N.length)]}`, weight: 2 })),
+      ...['spawn','forward','sight','checkpoint','craft'].map(c => ({ pattern: `/${c} ${N[Math.floor(Math.random()*N.length)]}`, weight: 3, isCommand: true })),
+      { pattern: `mine ${A[Math.floor(Math.random()*A.length)]} ${N[Math.floor(Math.random()*N.length)]}`, weight: 2 },
+      { pattern: `enter ${A[Math.floor(Math.random()*A.length)]} dimension`, weight: 2 },
+    ];
+  }
+
+  generate(n = 5) {
+    if (this.rules.length === 0) return ['tick the void', '/spawn Genesis', 'observe chaos', '/sight now', 'mine crystal'];
+    const suggestions = [];
+    const pool = [...this.rules];
+    for (let i = 0; i < n; i++) {
+      const r = pool[Math.floor(Math.random() * pool.length)];
+      if (r) suggestions.push(r.pattern);
+    }
+    return [...new Set(suggestions)].slice(0,5);
+  }
+
+  kernelSentence() {
+    const N = [...this.nouns]; const V = [...this.verbs]; const A = [...this.adjectives];
+    if (N.length < 2 || V.length < 1) return '...';
+    const templates = [
+      () => `the ${A[Math.floor(Math.random()*A.length)]} ${N[Math.floor(Math.random()*N.length)]} ${V[Math.floor(Math.random()*V.length)]}s`,
+      () => `${V[Math.floor(Math.random()*V.length)]} the ${N[Math.floor(Math.random()*N.length)]} before it ${V[Math.floor(Math.random()*V.length)]}s you`,
+      () => `${N[Math.floor(Math.random()*N.length)]} and ${N[Math.floor(Math.random()*N.length)]} ${V[Math.floor(Math.random()*V.length)]} in ${A[Math.floor(Math.random()*A.length)]} silence`,
+    ];
+    return templates[Math.floor(Math.random()*templates.length)]();
+  }
+
+  craftCrystal(adj, noun) {
+    // Determine effect based on words
+    let effect = 'resonance';
+    if (adj.includes('grav') || noun.includes('grav')) effect = 'G';
+    else if (adj.includes('soft') || noun.includes('soft')) effect = 'softening';
+    else if (adj.includes('trail') || noun.includes('trail')) effect = 'trailLength';
+    else if (adj.includes('decay') || noun.includes('decay')) effect = 'decay';
+    const crystal = new Crystal(adj, noun, effect);
+    this.crystals.push(crystal);
+    // Add new grammar rule from crystal
+    this.nouns.add(crystal.noun);
+    this.adjectives.add(crystal.adj);
+    this.rebuildRules();
+    return crystal;
+  }
+
+  get ruleCount() { return this.rules.length; }
+  get crystalCount() { return this.crystals.length; }
+}
+
+// ── PHYSICS PARAMS (dimension-aware) ──
+class PhysicsParams {
+  constructor(seed) {
+    this.seed = seed;
+    this.dimension = 'normal';
+    this.setDimension('normal');
+    this.chaosIndex = 0;
+    this.history = [];
+  }
+
+  setDimension(dim) {
+    const d = DIMENSIONS[dim.toUpperCase()] || DIMENSIONS.NORMAL;
+    this.dimension = d.name;
+    this.G = d.G;
+    this.softening = d.softening;
+    this.trailLength = d.trailLength;
+    this.decay = d.decay;
+    this.resonance = d.resonance;
+  }
+
+  applyCrystal(crystal) {
+    // Modify a parameter based on crystal effect
+    const amount = (parseInt(crystal.id.substring(8,12),16) % 200) / 100 - 1; // -1..1
+    switch(crystal.effect) {
+      case 'G': this.G += amount * 300; break;
+      case 'softening': this.softening += amount * 30; break;
+      case 'trailLength': this.trailLength += Math.floor(amount * 40); break;
+      case 'decay': this.decay += amount * 0.001; break;
+      default: this.resonance += amount * 0.02;
+    }
+    // Clamp
+    this.G = Math.max(100, Math.min(2000, this.G));
+    this.softening = Math.max(5, Math.min(150, this.softening));
+    this.trailLength = Math.max(20, Math.min(300, this.trailLength));
+    this.decay = Math.max(0.99, Math.min(1, this.decay));
+    this.resonance = Math.max(0, Math.min(0.1, this.resonance));
+  }
+
+  ingest(vector, squid) {
+    const words = vector.split(',');
+    const hash = parseInt(sqHash(vector).substring(0,4), 16);
+    words.forEach((w, i) => {
+      const wHash = parseInt(sqHash(w).substring(0,4), 16);
+      const norm = (wHash % 1000) / 1000;
+      if (this.dimension === 'inverted') {
+        // Inverted dimension: effects are reversed
+        switch(i) {
+          case 0: this.G -= norm * 500; break;
+          case 1: this.softening -= norm * 50; break;
+          case 2: this.trailLength -= Math.floor(norm * 100); break;
+        }
+      } else {
+        switch(i) {
+          case 0: this.G += norm * 500 - 250; break;
+          case 1: this.softening += norm * 50 - 25; break;
+          case 2: this.trailLength += Math.floor(norm * 100 - 50); break;
+        }
+      }
+    });
+    // Ensure within bounds
+    this.G = Math.max(100, Math.min(2000, this.G));
+    this.softening = Math.max(5, Math.min(150, this.softening));
+    this.trailLength = Math.max(20, Math.min(300, this.trailLength));
+    this.decay = Math.max(0.99, Math.min(1, this.decay + (hash % 100)/10000 - 0.005));
+    this.chaosIndex = Math.min(1, this.chaosIndex + 0.01 + (hash % 100)/1000);
+    this.history.push({ vector, squid: squid.substring(0,20), G: this.G.toFixed(0), dim: this.dimension });
+    if (this.history.length > 20) this.history.shift();
+  }
+
+  get summary() {
+    return `G:${this.G.toFixed(0)} · soft:${this.softening.toFixed(1)} · trail:${this.trailLength} · chaos:${this.chaosIndex.toFixed(3)} · dim:${this.dimension}`;
+  }
+}
+
+// ── KERNEL ──
+class SpheraKernel {
+  constructor(seed) {
+    this.incarnation = 1;
+    this.state = 'blind';
+    this.counter = 0;
+    this.epoch = '2026-02-19';
+    this.seed = seed || sqHash('SQUIDV7'+Date.now()+Math.random());
+    this.spherai = {};
+    this.ledger = [];
+    this.activeTail = [];
+    this.topicMentions = {};
+    this.cfg = new CFGEngine(this.seed);
+    this.physics = new PhysicsParams(this.seed);
+    this.portals = []; // active portal locations
+    this.dimension = 'normal';
+    this.load();
+    if (!this.ledger.length) this.boot();
+    else {
+      this.ledger.forEach(e => {
+        this.cfg.ingest(e.vector, e.payload);
+        this.physics.ingest(e.vector, e.squid);
+      });
+    }
+    // Apply seed to initial conditions
+    this.applySeedToPhysics();
+  }
+
+  applySeedToPhysics() {
+    const seedHash = parseInt(this.seed.substring(0,8),16);
+    this.physics.G = 400 + (seedHash % 1600);
+    this.physics.softening = 10 + (seedHash % 140);
+    this.physics.trailLength = 40 + (seedHash % 200);
+    this.physics.decay = 0.999 + (seedHash % 100)/10000;
+    this.physics.chaosIndex = (seedHash % 1000)/1000;
+  }
+
+  boot() {
+    const sqd = makeSQD('BOOT', 'genesis'+this.seed);
+    const vec = 'boot,kernel,crystal';
+    this.ledger.push({ squid:sqd, vector:vec,
+      payload:`SQUIDVM v0.7 · crystal seed · incarnation ${this.incarnation}`,
+      signature:'Gal@Sphera', mts:Date.now(),
+      physicsSnapshot: { G:this.physics.G, softening:this.physics.softening, dim:this.physics.dimension }
+    });
+    this.cfg.ingest(vec, 'boot kernel crystal');
+    this.physics.ingest(vec, sqd);
+    this.save();
+  }
+
+  appendLedger(prefix, content, payload) {
+    const sqd = makeSQD(prefix, content+this.counter+this.seed);
+    const vec = extractVector(content);
+    const entry = {
+      squid: sqd, vector: vec,
+      payload: payload.substring(0,80),
+      signature: 'Gal@Sphera', mts: Date.now(),
+      physicsSnapshot: {
+        G: this.physics.G.toFixed(0),
+        softening: this.physics.softening.toFixed(1),
+        chaosIndex: this.physics.chaosIndex.toFixed(3),
+        dim: this.physics.dimension
+      }
+    };
+    this.ledger.push(entry);
+    this.physics.ingest(vec, sqd);
+    this.cfg.ingest(vec, payload);
+    this.save();
+    return sqd;
+  }
+
+  tick(summary) {
+    this.counter++;
+    this.trackTopics(summary);
+    if (this.state === 'blind' && this.counter >= SIGHTED_THRESHOLD) {
+      this.state = 'sighted';
+      this.appendLedger('SIGHT', 'kernel sighted awakened', `Sighted at tick ${this.counter}`);
+      return { type:'state_change', msg:`[C#5] ✦ 核心觉醒 ✦ SIGHTED @ ${this.counter}` };
+    }
+    const sqd = this.appendLedger('TICK', summary, summary.substring(0,80));
+    this.activeTail.push(['user', summary]);
+    if (this.activeTail.length > 12) this.activeTail.shift();
+    // Portal emergence based on chaos
+    if (this.physics.chaosIndex > 0.8 && this.portals.length < 3 && Math.random() < 0.05) {
+      this.createPortal();
+    }
+    this.save();
+    return { type:'tick', sqd, entry: this.ledger[this.ledger.length-1] };
+  }
+
+  createPortal() {
+    const portal = {
+      id: makeSQD('PORT', 'portal'+Date.now()),
+      x: Math.random() * window.innerWidth,
+      y: Math.random() * window.innerHeight,
+      targetDim: ['inverted','chaotic','crystal'][Math.floor(Math.random()*3)],
+      life: 300 // ticks
+    };
+    this.portals.push(portal);
+    this.appendLedger('PORTAL', `portal to ${portal.targetDim}`, `Portal opened at (${portal.x.toFixed(0)},${portal.y.toFixed(0)})`);
+  }
+
+  trackTopics(text) {
+    text.toLowerCase().split(/\s+/).filter(w=>w.length>4).forEach(w => {
+      this.topicMentions[w] = (this.topicMentions[w]||0) + 1;
+      if (this.topicMentions[w] === 4 && !this.spherai[w+'Sphera']) {
+        this.spawnSphera(w+'Sphera', `Auto-specialist: ${w}`, 'A4');
+      }
+    });
+  }
+
+  spawnSphera(name, purpose, tone) {
+    this.spherai[name] = {
+      id: makeSQD('SPH', name+Date.now()), name,
+      purpose: purpose||`Module:${name}`, tone:tone||'A4',
+      state:'embryonic', history:[], mentions:0,
+      mass: 500000 + parseInt(sqHash(name).substring(0,6), 16) % 1500000
+    };
+    this.appendLedger('SPAWN', `spawn sphera ${name}`, `Sphera: ${name} · ${(purpose||'').substring(0,40)}`);
+    this.save();
+    return this.spherai[name];
+  }
+
+  activateSphera(name) {
+    const s = this.spherai[name]; if(!s) return;
+    s.mentions++;
+    if (s.state==='embryonic' && s.mentions>=4) { s.state='blind'; this.appendLedger('ACT',`activate ${name}`,`${name} embryonic→blind`); }
+    else if (s.state==='blind' && this.state==='sighted') { s.state='sighted'; this.appendLedger('SIGHT_S',`sight ${name}`,`${name} blind→sighted`); }
+    this.save();
+  }
+
+  checkpoint() {
+    this.incarnation++;
+    this.appendLedger('CKPT', `checkpoint incarnation ${this.incarnation}`, `Checkpoint · inc:${this.incarnation} · ticks:${this.counter}`);
+    this.save(); return this.incarnation;
+  }
+
+  craft(adj, noun) {
+    const crystal = this.cfg.craftCrystal(adj, noun);
+    this.physics.applyCrystal(crystal);
+    this.appendLedger('CRAFT', `craft ${adj} ${noun}`, `Crafted ${adj} ${noun} crystal (${crystal.effect})`);
+    return crystal;
+  }
+
+  enterDimension(dimName) {
+    dimName = dimName.toUpperCase();
+    if (DIMENSIONS[dimName]) {
+      this.physics.setDimension(dimName);
+      this.dimension = dimName.toLowerCase();
+      this.appendLedger('DIMENSION', `enter ${dimName} dimension`, `Shifted to ${dimName} dimension`);
+      return true;
+    }
+    return false;
+  }
+
+  validate() { const sq=this.ledger.map(e=>e.squid); return new Set(sq).size===sq.length; }
+
+  export() {
+    return {
+      version:'v0.7-crystal-seed',
+      seed:this.seed,
+      incarnation:this.incarnation,
+      state:this.state,
+      counter:this.counter,
+      ledger:this.ledger,
+      crystals:this.cfg.crystals,
+      dimension:this.dimension,
+      final_hash:sqHash(JSON.stringify(this.ledger))
+    };
+  }
+
+  save() {
+    try { localStorage.setItem('squidvm_v7', JSON.stringify({
+      incarnation:this.incarnation, state:this.state, counter:this.counter,
+      epoch:this.epoch, seed:this.seed, spherai:this.spherai,
+      ledger:this.ledger, activeTail:this.activeTail, topicMentions:this.topicMentions,
+      crystals:this.cfg.crystals, dimension:this.dimension
+    })); } catch(e) {}
+  }
+
+  load() {
+    try {
+      const d = localStorage.getItem('squidvm_v7');
+      if (d) {
+        const p = JSON.parse(d);
+        Object.assign(this, { incarnation:p.incarnation||1, state:p.state||'blind',
+          counter:p.counter||0, epoch:p.epoch||this.epoch, seed:p.seed||this.seed,
+          spherai:p.spherai||{}, ledger:p.ledger||[],
+          activeTail:p.activeTail||[], topicMentions:p.topicMentions||{} });
+        if (p.crystals) this.cfg.crystals = p.crystals;
+        if (p.dimension) this.dimension = p.dimension;
+      }
+    } catch(e) {}
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// AUDIO (enhanced with crystal drones)
+// ═══════════════════════════════════════════════════════════════════
+let audioCtx, masterGain, droneOsc;
+const TONES = {A4:440, G4:392, E5:659.25, 'C#5':554.37, E2:82.41};
+
+function initAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = 0.4;
+  masterGain.connect(audioCtx.destination);
+
+  // Drone oscillator that changes with chaos
+  droneOsc = audioCtx.createOscillator();
+  droneOsc.type = 'sine';
+  droneOsc.frequency.value = 60;
+  const droneGain = audioCtx.createGain();
+  droneGain.gain.value = 0.1;
+  droneOsc.connect(droneGain).connect(masterGain);
+  droneOsc.start();
+
+  // Low rumble
+  const noise = audioCtx.createBufferSource();
+  const buffer = audioCtx.createBuffer(1, audioCtx.sampleRate * 2, audioCtx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i/data.length, 3);
+  noise.buffer = buffer;
+  noise.loop = true;
+  const noiseLP = audioCtx.createBiquadFilter();
+  noiseLP.type = 'lowpass';
+  noiseLP.frequency.value = 80;
+  const noiseGain = audioCtx.createGain();
+  noiseGain.gain.value = 0.15;
+  noise.connect(noiseLP).connect(noiseGain).connect(masterGain);
+  noise.start();
+}
+
+function updateDrone() {
+  if (!kernel || !droneOsc) return;
+  const baseFreq = 40 + kernel.physics.chaosIndex * 80 + kernel.physics.G / 30;
+  droneOsc.frequency.setTargetAtTime(baseFreq, audioCtx.currentTime, 0.1);
+}
+
+function playTone(freq, dur=0.35, vol=0.45, type='sine', sweep=null) {
+  initAudio();
+  const now = audioCtx.currentTime;
+  const o = audioCtx.createOscillator();
+  o.type = type;
+  o.frequency.value = freq;
+  if (sweep) o.frequency.exponentialRampToValueAtTime(sweep, now+dur);
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(vol, now);
+  g.gain.exponentialRampToValueAtTime(0.001, now+dur);
+  o.connect(g).connect(masterGain);
+  o.start(now);
+  o.stop(now+dur+0.01);
+}
+
+function playCrystalChime() {
+  initAudio();
+  const base = 600 + Math.random() * 400;
+  [base, base*1.25, base*1.5].forEach((f,i) => {
+    setTimeout(() => playTone(f, 0.3, 0.3, 'triangle'), i*80);
+  });
+}
+
+function playPortalSound() {
+  initAudio();
+  playTone(200, 1.2, 0.5, 'sine', 800);
+}
+
+function playSquish() {
+  initAudio();
+  playTone(440, 0.22, 0.35);
+  // ... (rest of squish as before)
+}
+
+function playSpawn() { initAudio(); playTone(TONES.E5, 0.45, 0.45, 'sine', TONES.A4); setTimeout(()=>playTone(TONES.A4, 0.25, 0.28), 300); }
+function playSighted() { initAudio(); [TONES['C#5'], TONES['C#5']*1.25, TONES['C#5']*1.5].forEach((f,i)=>setTimeout(()=>playTone(f, 1.0, 0.4), i*70)); }
+function playCheckpoint() { initAudio(); [TONES.G4, TONES.G4*1.5, TONES.G4*2].forEach((f,i)=>setTimeout(()=>playTone(f, 0.28, 0.4), i*80)); }
+function playError() { initAudio(); playTone(TONES.E2, 0.6, 0.55, 'sawtooth'); }
+function playExport() { initAudio(); [523.25, 659.25, 783.99, 1046.5].forEach((f,i)=>setTimeout(()=>playTone(f, 0.3, 0.5), i*70)); }
+
+// ═══════════════════════════════════════════════════════════════════
+// 3-BODY PHYSICS (with portals and dimension effects)
+// ═══════════════════════════════════════════════════════════════════
+let bodies = [];
+const BODY_COLORS = ['#ff006e', '#3a86ff', '#ccff00'];
+const BODY_NAMES  = ['🦑KERNEL', '🎵NAPSTER', '🌊SPHERA'];
+const BASE_MASSES = [2e6, 1.6e6, 1.1e6];
+
+function initBodies(w, h) {
+  const cx = w/2, cy = h*0.44, r = 160;
+  bodies = [
+    {x: cx+r*Math.cos(0),    y: cy+r*Math.sin(0),    vx: 0,   vy: -75, mass: BASE_MASSES[0], trail: [], sqdEvents: [] },
+    {x: cx+r*Math.cos(2.09), y: cy+r*Math.sin(2.09), vx: 65,  vy: 38,  mass: BASE_MASSES[1], trail: [], sqdEvents: [] },
+    {x: cx+r*Math.cos(4.19), y: cy+r*Math.sin(4.19), vx: -65, vy: 38,  mass: BASE_MASSES[2], trail: [], sqdEvents: [] },
+  ];
+}
+
+function stepBodies(dt) {
+  if (!kernel) return;
+  const P = kernel.physics;
+  const n = bodies.length;
+  const ax = new Array(n).fill(0), ay = new Array(n).fill(0);
+  for (let i=0; i<n; i++) {
+    for (let j=0; j<n; j++) {
+      if (i===j) continue;
+      const dx = bodies[j].x - bodies[i].x, dy = bodies[j].y - bodies[i].y;
+      const dist2 = dx*dx + dy*dy + P.softening*P.softening;
+      const dist = Math.sqrt(dist2);
+      const f = P.G * bodies[j].mass * P.massScale / dist2;
+      ax[i] += f * (dx/dist);
+      ay[i] += f * (dy/dist);
+    }
+    // Portal attraction
+    kernel.portals.forEach(p => {
+      const dx = p.x - bodies[i].x, dy = p.y - bodies[i].y;
+      const dist2 = dx*dx + dy*dy + 2000;
+      const dist = Math.sqrt(dist2);
+      const strength = 5000000 / dist2 * (p.life/300);
+      ax[i] += strength * (dx/dist);
+      ay[i] += strength * (dy/dist);
+    });
+    // Resonance
+    ax[i] += Math.sin(Date.now()*0.001 + i*2.1) * P.resonance * 50;
+    ay[i] += Math.cos(Date.now()*0.001 + i*1.7) * P.resonance * 50;
+  }
+  bodies.forEach((b,i) => {
+    b.vx += ax[i]*dt;
+    b.vy += ay[i]*dt;
+    b.vx *= P.decay;
+    b.vy *= P.decay;
+    b.x += b.vx*dt;
+    b.y += b.vy*dt;
+    b.trail.push({x:b.x, y:b.y});
+    if (b.trail.length > P.trailLength) b.trail.shift();
+
+    // Portal collisions: if body enters portal, teleport to other side of canvas?
+    kernel.portals.forEach(p => {
+      const dx = p.x - b.x, dy = p.y - b.y;
+      if (Math.hypot(dx, dy) < 40) {
+        // Teleport effect
+        b.x = Math.random() * window.innerWidth;
+        b.y = Math.random() * window.innerHeight;
+        b.vx *= 0.5; b.vy *= 0.5;
+        playPortalSound();
+        kernel.appendLedger('TELEPORT', `body ${i} through portal`, `Teleported to ${p.targetDim}`);
+        p.life -= 50; // degrade portal
+      }
+    });
+
+    // Wrap
+    const W = window.innerWidth, H = window.innerHeight;
+    if (b.x < -300) b.x += W+600;
+    if (b.x > W+300) b.x -= W+600;
+    if (b.y < -300) b.y += H+600;
+    if (b.y > H+600) b.y -= H+600;
+  });
+
+  // Update portal life
+  kernel.portals = kernel.portals.filter(p => p.life-- > 0);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// COMMAND DISPATCHER (with new commands)
+// ═══════════════════════════════════════════════════════════════════
+function dispatch(raw) {
+  const text = raw.trim(); if (!text) return;
+  logLine(text, 'usr');
+  text.startsWith('/') ? handleCmd(text) : handleMsg(text);
+  updateUI();
+}
+
+function handleCmd(text) {
+  const tokens = text.trim().split(/\s+/);
+  const cmd = tokens[0].slice(1).toLowerCase();
+  const flags = {};
+  tokens.forEach(t => { const m = t.match(/^--(\w+)=(.+)$/); if (m) flags[m[1]] = m[2]; });
+  const args = tokens.slice(1).filter(t => !t.startsWith('--'));
+
+  switch(cmd) {
+    case 'spawn': {
+      const name = args[0] || 'Sphera'+Object.keys(kernel.spherai).length;
+      const s = kernel.spawnSphera(name, flags.purpose, flags.tone);
+      playSpawn(); burst(name+' SPAWNED', '#ccff00');
+      logLine(`[E5→A4] ✦ SPAWNED: ${s.name}`, 'sphera');
+      addSpheraBody(s);
+      break;
+    }
+    case 'sight': {
+      kernel.state = 'sighted';
+      kernel.appendLedger('SIGHT','forced sighted awakened','Kernel forced sighted');
+      playSighted(); burst('✦ SIGHTED ✦', '#ccff00');
+      logLine('[C#5] ✦ 核心觉醒 ✦ KERNEL → SIGHTED','kernel');
+      Object.values(kernel.spherai).forEach(s => { if (s.state==='blind') { s.state='sighted'; kernel.save(); } });
+      break;
+    }
+    case 'spherai': {
+      const list = Object.values(kernel.spherai);
+      if (!list.length) { logLine('no spherai','sys'); break; }
+      list.forEach(s => logLine(`  [${s.name}:${s.tone}] ${s.state} — ${s.purpose}`, 'sphera'));
+      break;
+    }
+    case 'craft': {
+      const adj = args[0] || 'chaotic';
+      const noun = args[1] || 'crystal';
+      const crystal = kernel.craft(adj, noun);
+      playCrystalChime();
+      burst(`✨ ${adj} ${noun} crystal`, '#aa80ff');
+      logLine(`[CRYSTAL] Crafted ${adj} ${noun} crystal (${crystal.effect})`, 'cfg');
+      break;
+    }
+    case 'enter': {
+      const dim = args[0] || 'normal';
+      if (kernel.enterDimension(dim)) {
+        playPortalSound();
+        burst(`🚪 ENTER ${dim}`, '#3a86ff');
+        logLine(`[DIMENSION] Shifted to ${dim}`, 'kernel');
+      } else {
+        playError();
+        logLine(`[E2] Unknown dimension: ${dim}`, 'err');
+      }
+      break;
+    }
+    case 'seed': {
+      const newSeed = args[0] || sqHash(prompt('Enter seed string:') || 'default');
+      // In a real implementation, we'd reinitialize with new seed, but for simplicity just display
+      logLine(`[SEED] Current seed: ${kernel.seed}`, 'sys');
+      break;
+    }
+    case 'forward': {
+      const topic = args.join(' ') || 'unknown';
+      const name = topic.charAt(0).toUpperCase() + topic.slice(1).replace(/\s+/g, '') + 'Sphera';
+      const s = kernel.spawnSphera(name, `Topic:${topic}`, 'E5');
+      playSpawn(); addSpheraBody(s);
+      logLine(`[E5→A4] Forward → ${s.name}`, 'sphera');
+      break;
+    }
+    case 'back': {
+      if (kernel.activeTail.length) { kernel.activeTail.pop(); kernel.save(); logLine('[A4] Back','kernel'); }
+      else { playError(); logLine('[E2] Tail empty','err'); }
+      break;
+    }
+    case 'home': { kernel.activeTail = []; kernel.save(); playCheckpoint(); logLine('[G4] Home · cleared','kernel'); break; }
+    case 'checkpoint': { const inc = kernel.checkpoint(); playCheckpoint(); burst(`INC ${inc}`, '#3a86ff'); logLine(`[G4] ✦ CHECKPOINT · incarnation ${inc}`, 'kernel'); break; }
+    case 'ledger': {
+      kernel.ledger.slice(-5).forEach(e => {
+        logLine(`  ${e.squid.substring(0,34)}`, 'sys');
+        logLine(`  vec:${e.vector} dim:${e.physicsSnapshot?.dim||'?'}`, 'cfg');
+      });
+      break;
+    }
+    case 'validate': {
+      const ok = kernel.validate(); ok?playTone(880,0.4,0.45):playError();
+      logLine(ok?'[A4] ✅ LEDGER VALID':'[E2] ❌ TAMPER', ok?'kernel':'err');
+      break;
+    }
+    case 'export': {
+      copyToClipboard(JSON.stringify(kernel.export(), null, 2));
+      playExport();
+      logLine('[A4] ✦ Exported · seed+crystals+ledger 📤', 'kernel');
+      break;
+    }
+    case 'help':
+      logLine('/spawn /sight /spherai /craft /enter /seed /forward /back /home /checkpoint /ledger /validate /export', 'sys');
+      break;
+    default: playError(); logLine(`[E2] Unknown: /${cmd}`, 'err');
+  }
+}
+
+function handleMsg(text) {
+  const result = kernel.tick(text);
+  playSquish();
+  updateDrone();
+
+  if (result.type === 'state_change') { playSighted(); burst('✦ SIGHTED ✦','#ccff00'); logLine(result.msg,'kernel'); return; }
+
+  const active = Object.values(kernel.spherai).filter(s => s.state!=='dormant' && s.state!=='embryonic');
+  if (active.length) {
+    active.forEach(s => { kernel.activateSphera(s.name); logLine(`[${s.name}:${s.tone}] ◉ ${s.purpose.substring(0,45)}...`, 'sphera'); });
+  } else {
+    logLine(`[球核:A4] tick ${kernel.counter} · ${kernel.physics.dimension} dim · G:${kernel.physics.G.toFixed(0)}`, 'kernel');
+    logLine(`  vec:${result.entry.vector} · chaos:${kernel.physics.chaosIndex.toFixed(3)}`, 'cfg');
+  }
+  updateSuggestions();
+}
+
+function addSpheraBody(s) {
+  const angle = Math.random() * Math.PI * 2;
+  const r = 120 + Math.random() * 80;
+  const cx = window.innerWidth/2, cy = window.innerHeight*0.44;
+  const spd = 60 + Math.random() * 40;
+  bodies.push({
+    x: cx + Math.cos(angle)*r, y: cy + Math.sin(angle)*r,
+    vx: -Math.sin(angle)*spd, vy: Math.cos(angle)*spd,
+    mass: s.mass, trail: [], sqdEvents: [],
+    color: '#aa80ff', name: s.name.substring(0,8), isSpheraBody: true
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// UI
+// ═══════════════════════════════════════════════════════════════════
+let lastSuggestUpdate = 0;
+
+function updateUI() {
+  if (!kernel) return;
+
+  document.getElementById('st-state').textContent = kernel.state;
+  document.getElementById('st-state').className = 'pill ' + (kernel.state==='sighted'?'sighted':'blind');
+  document.getElementById('st-tick').textContent = `tick:${kernel.counter}`;
+  document.getElementById('st-inc').textContent = `inc:${kernel.incarnation}`;
+  document.getElementById('st-cfg').textContent = `crystals:${kernel.cfg.crystalCount}`;
+
+  document.getElementById('chaos-readout').textContent =
+    `chaos:${kernel.physics.chaosIndex.toFixed(3)} · dim:${kernel.physics.dimension} · crystals:${kernel.cfg.crystalCount}`;
+
+  document.getElementById('seed-display').textContent = `seed: ${kernel.seed.substring(0,16)}...`;
+
+  const moods = ['crystal miner', 'dimensional drifter', 'chaos weaver', 'portal jumper', 'grammar shaper'];
+  const moodIdx = Math.floor(kernel.physics.chaosIndex * moods.length);
+  document.getElementById('tom-mood').textContent = `mood: ${moods[Math.min(moodIdx, moods.length-1)]}`;
+
+  // Spherai panel
+  const sl = document.getElementById('spherai-list');
+  const slist = Object.values(kernel.spherai);
+  sl.innerHTML = slist.length ? slist.map(s => `<div class="se ${s.state}">${s.name} · ${s.state}</div>`).join('') : '<span style="color:#555;font-size:11px;">none yet</span>';
+
+  // CFG panel
+  const cfgNouns = [...kernel.cfg.nouns].slice(-6).join(', ');
+  const cfgVerbs = [...kernel.cfg.verbs].slice(-4).join(', ');
+  document.getElementById('cfg-display').innerHTML =
+    `N: <span style="color:var(--teal)">${cfgNouns}</span><br>V: <span style="color:var(--napster-orange)">${cfgVerbs}</span>`;
+  document.getElementById('grammar-sentence').textContent = `"${kernel.cfg.kernelSentence()}"`;
+
+  // Physics panel
+  document.getElementById('physics-display').innerHTML =
+    `G: ${kernel.physics.G.toFixed(0)}<br>soft: ${kernel.physics.softening.toFixed(1)}<br>trail: ${kernel.physics.trailLength}<br>decay: ${kernel.physics.decay.toFixed(4)}<br>res: ${kernel.physics.resonance.toFixed(4)}<br>chaos: ${kernel.physics.chaosIndex.toFixed(3)}`;
+
+  // Ledger feed
+  const lf = document.getElementById('ledger-feed');
+  const recent = kernel.ledger.slice(-6).reverse();
+  lf.innerHTML = recent.map(e => `
+    <div class="le">
+      <div class="lsq">${e.squid.substring(0,30)}...</div>
+      <div class="lve">${e.vector}</div>
+      <div class="lpa">${e.payload}</div>
+      <div class="lph">dim:${e.physicsSnapshot?.dim||'?'} G:${e.physicsSnapshot?.G||'?'}</div>
+      <div class="lsg">${e.signature}</div>
+    </div>`).join('');
+
+  // Crystal inventory (left and right)
+  const crystals = kernel.cfg.crystals;
+  const invLeft = document.getElementById('crystal-inventory');
+  const invRight = document.getElementById('crystal-inventory-right');
+  if (crystals.length) {
+    invLeft.innerHTML = crystals.slice(-5).map(c => `<div class="crystal-item">${c.describe()} (${c.effect})</div>`).join('');
+    invRight.innerHTML = crystals.map(c => `💎 ${c.describe()}\n`).join('');
+  } else {
+    invLeft.innerHTML = '<div style="color:#555;">no crystals yet</div>';
+    invRight.innerHTML = '—';
+  }
+
+  // Chaos meter
+  const chaosH = Math.max(2, kernel.physics.chaosIndex * (window.innerHeight - 130));
+  document.getElementById('chaos-fill').style.height = chaosH + 'px';
+
+  // Suggestions
+  const now = Date.now();
+  if (now - lastSuggestUpdate > 800) { updateSuggestions(); lastSuggestUpdate = now; }
+}
+
+function updateSuggestions() {
+  if (!kernel) return;
+  const suggestions = kernel.cfg.generate(5);
+  const chips = document.getElementById('suggest-chips');
+  chips.innerHTML = suggestions.map(s =>
+    `<button class="suggest-chip" onclick="pickSuggestion('${s.replace(/'/g,"\\'")}')">${s.substring(0,28)}${s.length>28?'…':''}</button>`
+  ).join('');
+}
+
+function pickSuggestion(text) {
+  playCrystalChime();
+  document.getElementById('cmd-in').value = text;
+  document.getElementById('cmd-in').focus();
+}
+
+function logLine(text, cls='sys') {
+  const log = document.getElementById('output-wrap');
+  const d = document.createElement('div'); d.className = `olog ${cls}`; d.textContent = text;
+  log.appendChild(d); log.scrollTop = log.scrollHeight;
+  while(log.children.length > 150) log.removeChild(log.firstChild);
+}
+
+function burst(text, color='#ff006e') {
+  const d = document.createElement('div'); d.className = 'burst';
+  d.style.cssText = `left:${20+Math.random()*60}%;top:${25+Math.random()*35}%;color:${color}`;
+  d.textContent = text; document.body.appendChild(d);
+  setTimeout(() => d.remove(), 1400);
+}
+
+function copyToClipboard(t) { const el = document.createElement('textarea'); el.value = t; document.body.appendChild(el); el.select(); document.execCommand('copy'); el.remove(); }
+
+// ═══════════════════════════════════════════════════════════════════
+// p5 VISUAL ENGINE — with crystal/blocky aesthetic
+// ═══════════════════════════════════════════════════════════════════
+new p5(function(p) {
+  let starfield = [];
+  let gridPhase = 0;
+
+  p.setup = function() {
+    const cnv = p.createCanvas(p.windowWidth, p.windowHeight);
+    cnv.style('position','fixed'); cnv.style('top','0'); cnv.style('left','0');
+    cnv.style('z-index','0'); cnv.style('pointer-events','none');
+    for (let i=0; i<200; i++) starfield.push({
+      x: p.random(p.width), y: p.random(p.height),
+      s: p.random(0.4, 2.2), spd: p.random(0.001, 0.004), phase: p.random(p.TWO_PI)
+    });
+    initBodies(p.width, p.height);
+  };
+
+  p.draw = function() {
+    if (!kernel) return;
+    const P = kernel.physics;
+
+    // Background with dimension tint
+    let bgR = 4, bgG = 0, bgB = 14;
+    if (P.dimension === 'inverted') { bgR = 20; bgG = 0; bgB = 30; }
+    else if (P.dimension === 'chaotic') { bgR = 40; bgG = 10; bgB = 20; }
+    else if (P.dimension === 'crystal') { bgR = 10; bgG = 0; bgB = 40; }
+    const bgAlpha = p.map(P.chaosIndex, 0, 1, 25, 8);
+    p.background(bgR, bgG, bgB, bgAlpha);
+
+    // Starfield
+    p.noStroke();
+    starfield.forEach(s => {
+      const a = p.map(p.sin(p.frameCount*s.spd + s.phase), -1, 1, 8, 160);
+      p.fill(255,255,200,a);
+      p.ellipse(s.x, s.y, s.s*2, s.s*2);
+    });
+
+    // Grid with dimension warp
+    gridPhase += 0.008;
+    const gstep = p.map(P.G, 400, 1200, 80, 40);
+    p.strokeWeight(0.3);
+    for (let gx=0; gx<p.width; gx+=gstep) {
+      for (let gy=70; gy<p.height; gy+=gstep) {
+        let fx=0, fy=0;
+        bodies.forEach(b => {
+          const dx = b.x - gx, dy = b.y - gy;
+          const d2 = dx*dx + dy*dy + 1200;
+          const f = b.mass * P.massScale * 0.00000008 / d2;
+          fx += f * dx;
+          fy += f * dy;
+        });
+        const mag = Math.sqrt(fx*fx + fy*fy);
+        if (mag > 0.00008) {
+          const sc = Math.min(mag * 4000, gstep*0.7);
+          const nx = fx/mag * sc, ny = fy/mag * sc;
+          let r = p.map(P.chaosIndex, 0, 1, 60, 255);
+          let g = p.map(P.chaosIndex, 0, 1, 180, 80);
+          let b = p.map(P.chaosIndex, 0, 1, 255, 180);
+          if (P.dimension === 'crystal') { r = 170; g = 128; b = 255; }
+          p.stroke(r, g, b, p.map(sc, 0, gstep*0.7, 5, 40));
+          p.line(gx, gy, gx+nx, gy+ny);
+        }
+      }
+    }
+
+    // Step physics
+    const substeps = 2 + Math.floor(P.chaosIndex * 4);
+    const dt = 0.016 / substeps;
+    for (let i=0; i<substeps; i++) stepBodies(dt);
+
+    // Draw portals
+    kernel.portals.forEach(portal => {
+      const lifeAlpha = portal.life / 300;
+      p.push();
+      p.translate(portal.x, portal.y);
+      p.noFill();
+      p.stroke(170, 128, 255, lifeAlpha * 200);
+      p.strokeWeight(4 * lifeAlpha);
+      p.ellipse(0, 0, 60 * lifeAlpha, 60 * lifeAlpha);
+      p.stroke(255, 100, 255, lifeAlpha * 150);
+      p.strokeWeight(2);
+      p.ellipse(0, 0, 40 * lifeAlpha, 40 * lifeAlpha);
+      p.fill(170, 128, 255, lifeAlpha * 50);
+      p.noStroke();
+      p.ellipse(0, 0, 30 * lifeAlpha, 30 * lifeAlpha);
+      p.pop();
+    });
+
+    // Draw bodies with crystal/blocky style
+    bodies.forEach((b, bi) => {
+      const col = b.color || BODY_COLORS[bi] || '#aa80ff';
+      const pc = p.color(col);
+      const isSighted = kernel.state === 'sighted';
+      const pulseR = isSighted ? p.sin(p.frameCount*0.09 + bi*1.8) * 7 : 0;
+      const size = b.isSpheraBody ? 12 : (bi===0?26:bi===1?20:16);
+
+      // Trail
+      for (let i=1; i<b.trail.length; i++) {
+        const alpha = p.map(i, 0, b.trail.length, 0, P.chaosIndex > 0.5 ? 100 : 60);
+        p.stroke(p.red(pc), p.green(pc), p.blue(pc), alpha);
+        p.strokeWeight(p.map(i, 0, b.trail.length, 0.2, 2.8));
+        p.line(b.trail[i-1].x, b.trail[i-1].y, b.trail[i].x, b.trail[i].y);
+      }
+
+      // Body as a blocky square for crystal aesthetic
+      p.push();
+      p.translate(b.x, b.y);
+      p.rotate(p.frameCount * 0.02 + bi);
+      p.noStroke();
+      // Glow
+      for (let g=5; g>0; g--) {
+        p.fill(p.red(pc), p.green(pc), p.blue(pc), 7*g);
+        p.rectMode(p.CENTER);
+        p.rect(0, 0, (size + g*15 + pulseR)*2, (size + g*15 + pulseR)*2);
+      }
+      // Core
+      p.fill(p.red(pc), p.green(pc), p.blue(pc), 210);
+      p.rect(0, 0, (size + pulseR)*2, (size + pulseR)*2);
+      p.pop();
+
+      // Crosshair
+      p.stroke(p.red(pc), p.green(pc), p.blue(pc), 80);
+      p.strokeWeight(0.7);
+      p.line(b.x - size*2, b.y, b.x + size*2, b.y);
+      p.line(b.x, b.y - size*2, b.x, b.y + size*2);
+
+      // Label
+      p.noStroke();
+      p.fill(p.red(pc), p.green(pc), p.blue(pc), 180);
+      p.textFont('monospace');
+      p.textSize(10);
+      p.textAlign(p.CENTER);
+      p.text(b.name || BODY_NAMES[bi] || 'sphera', b.x, b.y + size + 16);
+
+      // Velocity arrow
+      const vsc = 0.1;
+      p.stroke(p.red(pc), p.green(pc), p.blue(pc), 70);
+      p.strokeWeight(1.2);
+      p.line(b.x, b.y, b.x + b.vx*vsc, b.y + b.vy*vsc);
+    });
+
+    // Spherai as orbiting crystals
+    const sphList = Object.values(kernel.spherai);
+    sphList.forEach((s, i) => {
+      const angle = (i / Math.max(1, sphList.length)) * p.TWO_PI + p.frameCount * 0.01;
+      const rad = 65 + sphList.length * 10;
+      const ox = bodies[0].x + p.cos(angle) * rad;
+      const oy = bodies[0].y + p.sin(angle) * rad;
+      const op = p.sin(p.frameCount*0.1 + i) * 3;
+      const hue = s.state === 'sighted' ? [204,255,0] : s.state === 'blind' ? [0,229,255] : [170,128,255];
+      p.noStroke();
+      p.fill(hue[0], hue[1], hue[2], 15);
+      p.rect(ox-18, oy-18, 36, 36);
+      p.fill(hue[0], hue[1], hue[2], 170);
+      p.rect(ox-7-op, oy-7-op, (7+op)*2, (7+op)*2);
+      p.stroke(hue[0], hue[1], hue[2], 25);
+      p.strokeWeight(0.6);
+      p.line(bodies[0].x, bodies[0].y, ox, oy);
+    });
+
+    // Tick progress arc
+    const prog = Math.min(kernel.counter / SIGHTED_THRESHOLD, 1);
+    const arcHue = p.map(P.G, 400, 1200, 120, 0);
+    p.noFill();
+    p.stroke(arcHue>60 ? 200 : 255, arcHue, 255-arcHue, 60);
+    p.strokeWeight(2);
+    p.arc(bodies[0].x, bodies[0].y, 95, 95, -p.HALF_PI, -p.HALF_PI + prog * p.TWO_PI);
+
+    // Chaos waveform
+    const waveY = p.height - 155;
+    p.noFill();
+    p.stroke(255, 100, 0, 40);
+    p.strokeWeight(1);
+    p.beginShape();
+    for (let wx=0; wx<p.width; wx+=3) {
+      let wy = 0;
+      bodies.forEach((b, bi) => {
+        wy += Math.sin(wx*0.02 + p.frameCount*0.03 + bi) * 4 * P.chaosIndex;
+        wy += Math.cos(wx*0.035 + p.frameCount*0.02 + bi*2.3) * 3 * P.resonance * 200;
+      });
+      p.vertex(wx, waveY + wy);
+    }
+    p.endShape();
+  };
+
+  p.windowResized = function() { p.resizeCanvas(p.windowWidth, p.windowHeight); initBodies(p.width, p.height); };
+});
+
+// ═══════════════════════════════════════════════════════════════════
+// BOOT
+// ═══════════════════════════════════════════════════════════════════
+window.addEventListener('DOMContentLoaded', () => {
+  // Check URL hash for seed
+  const hashSeed = window.location.hash.substring(1);
+  kernel = new SpheraKernel(hashSeed || undefined);
+
+  document.getElementById('vol-sl').addEventListener('input', e => {
+    if (masterGain) masterGain.gain.value = e.target.value / 140;
+  });
+
+  document.getElementById('tick-btn').addEventListener('click', () => {
+    const inp = document.getElementById('cmd-in');
+    dispatch(inp.value.trim() || `tick @ ${new Date().toLocaleTimeString()}`);
+    inp.value = '';
+  });
+
+  document.getElementById('cmd-in').addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      dispatch(e.target.value.trim() || `tick @ ${new Date().toLocaleTimeString()}`);
+      e.target.value = '';
+    }
+  });
+
+  logLine('[G4] ✦ SQUIDVM v0.7 · CRYSTAL SEED · LEDGER MINING ✦', 'kernel');
+  logLine(`     seed: ${kernel.seed} · inc:${kernel.incarnation} · ${kernel.state}`, 'sys');
+  logLine(`     type /craft <adj> <noun> to forge a crystal.`, 'cfg');
+  logLine(`     /enter <dimension> to shift reality.`, 'cfg');
+  logLine(`     /spawn Tom --purpose="your first friend" to begin.`, 'sys');
+
+  updateUI();
+  updateSuggestions();
+
+  setInterval(() => { updateUI(); }, 600);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,154 @@
+import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
+
+// ── QUATERNION & LINEAR ALGEBRA MATH ──────────────────────────
+const Q = {
+  identity: () => [1, 0, 0, 0],
+  fromAxisAngle: (axis, angle) => {
+    const s = Math.sin(angle / 2);
+    return [Math.cos(angle / 2), axis[0] * s, axis[1] * s, axis[2] * s];
+  },
+  multiply: (a, b) => [
+    a[0] * b[0] - a[1] * b[1] - a[2] * b[2] - a[3] * b[3],
+    a[0] * b[1] + a[1] * b[0] + a[2] * b[3] - a[3] * b[2],
+    a[0] * b[2] - a[1] * b[3] + a[2] * b[0] + a[3] * b[1],
+    a[0] * b[3] + a[1] * b[2] - a[2] * b[1] + a[3] * b[0]
+  ],
+  rotate: (v, q) => {
+    const [qw, qx, qy, qz] = q;
+    const [vx, vy, vz] = v;
+    const ix = qw * vx + qy * vz - qz * vy;
+    const iy = qw * vy + qz * vx - qx * vz;
+    const iz = qw * vz + qx * vy - qy * vx;
+    const iw = -qx * vx - qy * vy - qz * vz;
+    return [
+      ix * qw + iw * -qx + iy * -qz - iz * -qy,
+      iy * qw + iw * -qy + iz * -qx - ix * -qz,
+      iz * qw + iw * -qz + ix * -qy - iy * -qx
+    ];
+  }
+};
+
+// Simple Power Iteration to find leading Eigenvector (Principal Component)
+function getPrincipalComponent(points, iterations = 10) {
+  if (points.length < 2) return [1, 0, 0];
+  let v = [1, 1, 1]; 
+  for (let i = 0; i < iterations; i++) {
+    let nextV = [0, 0, 0];
+    points.forEach(p => {
+      const dot = p[0]*v[0] + p[1]*v[1] + p[2]*v[2];
+      nextV[0] += dot * p[0];
+      nextV[1] += dot * p[1];
+      nextV[2] += dot * p[2];
+    });
+    const mag = Math.sqrt(nextV[0]**2 + nextV[1]**2 + nextV[2]**2);
+    v = nextV.map(x => x / (mag || 1));
+  }
+  return v;
+}
+
+export default function EigenVisualizer({ kernel }) {
+  const canvasRef = useRef(null);
+  const [pitch, setPitch] = useState(0);
+  const [yaw, setYaw] = useState(0);
+  const [eigenStrength, setEigenStrength] = useState(0); // Slider 0-1
+  
+  const spheres = Object.values(kernel.spheres);
+
+  // Compute Eigen-Transform
+  const eigenBasis = useMemo(() => {
+    const pts = spheres.map(s => s.pos);
+    const e1 = getPrincipalComponent(pts);
+    // Orthogonalize for e2
+    const e2Raw = [0, 1, 0]; 
+    const dot = e1[0]*e2Raw[0] + e1[1]*e2Raw[1] + e1[2]*e2Raw[2];
+    const e2 = e2Raw.map((x, i) => x - dot * e1[i]);
+    const mag2 = Math.sqrt(e2[0]**2 + e2[1]**2 + e2[2]**2);
+    return { e1, e2: e2.map(x => x / (mag2 || 1)) };
+  }, [kernel.tick]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext('2d');
+    const { width: W, height: H } = canvas;
+    
+    // Construct Quaternion Rotation
+    let rotQ = Q.multiply(
+      Q.fromAxisAngle([0, 1, 0], yaw),
+      Q.fromAxisAngle([1, 0, 0], pitch)
+    );
+
+    ctx.fillStyle = "#030008";
+    ctx.fillRect(0, 0, W, H);
+    
+    // Draw Grid Floor
+    ctx.strokeStyle = "rgba(180, 140, 255, 0.1)";
+    for(let i=-5; i<=5; i++) {
+        [[i,-5,0,i,5,0], [-5,i,0,5,i,0]].forEach(line => {
+            const p1 = Q.rotate([line[0]*10, line[1]*10, line[2]*10], rotQ);
+            const p2 = Q.rotate([line[3]*10, line[4]*10, line[5]*10], rotQ);
+            ctx.beginPath();
+            ctx.moveTo(W/2 + p1[0]*10, H/2 + p1[1]*10);
+            ctx.lineTo(W/2 + p2[0]*10, H/2 + p2[1]*10);
+            ctx.stroke();
+        });
+    }
+
+    // Render Spherai
+    spheres.forEach(s => {
+      // 1. Planar Transformation (Mix toward Eigen-plane)
+      const dot1 = s.pos[0]*eigenBasis.e1[0] + s.pos[1]*eigenBasis.e1[1] + s.pos[2]*eigenBasis.e1[2];
+      const dot2 = s.pos[0]*eigenBasis.e2[0] + s.pos[1]*eigenBasis.e2[1] + s.pos[2]*eigenBasis.e2[2];
+      
+      const projected = [
+          dot1 * eigenStrength + s.pos[0] * (1-eigenStrength),
+          dot2 * eigenStrength + s.pos[1] * (1-eigenStrength),
+          s.pos[2] * (1-eigenStrength)
+      ];
+
+      // 2. Quaternion Camera Rotation
+      const v = Q.rotate(projected, rotQ);
+      
+      // 3. Screen Projection
+      const sc = 400 / (400 + v[2] * 5);
+      const x = W/2 + v[0] * 25 * sc;
+      const y = H/2 + v[1] * 25 * sc;
+      
+      ctx.fillStyle = s.color;
+      ctx.globalAlpha = Math.max(0.1, sc);
+      ctx.beginPath();
+      ctx.arc(x, y, s.radius * sc, 0, Math.PI*2);
+      ctx.fill();
+      
+      if (sc > 0.8) {
+          ctx.fillStyle = "white";
+          ctx.font = "10px monospace";
+          ctx.fillText(s.name, x + 10, y);
+      }
+    });
+
+  }, [kernel.tick, pitch, yaw, eigenStrength]);
+
+  return (
+    <div className="flex flex-col gap-4 p-6 bg-black rounded-xl border border-indigo-900/30">
+      <canvas ref={canvasRef} width={800} height={500} className="rounded-lg shadow-inner cursor-move" 
+        onMouseMove={(e) => {
+            if(e.buttons === 1) {
+                setYaw(y => y + e.movementX * 0.01);
+                setPitch(p => p + e.movementY * 0.01);
+            }
+        }}
+      />
+      
+      <div className="grid grid-cols-2 gap-8 text-[10px] uppercase tracking-widest text-indigo-300">
+        <div className="flex flex-col gap-2">
+            <label>Quaternion Yaw: {yaw.toFixed(2)}</label>
+            <input type="range" min="-3.14" max="3.14" step="0.01" value={yaw} onChange={e => setYaw(parseFloat(e.target.value))} className="accent-pink-500" />
+        </div>
+        <div className="flex flex-col gap-2">
+            <label>Eigen-Alignment: {(eigenStrength * 100).toFixed(0)}%</label>
+            <input type="range" min="0" max="1" step="0.01" value={eigenStrength} onChange={e => setEigenStrength(parseFloat(e.target.value))} className="accent-indigo-500" />
+        </div>
+      </div>
+    </div>
+  );
+}

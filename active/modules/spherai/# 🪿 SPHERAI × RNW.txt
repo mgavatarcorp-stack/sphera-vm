@@ -1,0 +1,341 @@
+# 🪿 SPHERAI × RNW
+## Resonance Novel World — Design Spec & Operator Manual v0.1
+### *"in the beginning there was a goose"*
+
+---
+
+## LORE SEED
+
+A goose lays an egg. The camera zooms inward through the ovoid. The Spherai simulation begins. The goose is the only particle that can tow other particles sustainably. The egg precedes everything. `0xdeadbeef` is the universe seed.
+
+---
+
+## THE SHELL TABLE (L-1 through L8)
+
+| Shell | Index | Element | Hue | Particle Shape | Key Properties | Repulsion | Allowed Leaps |
+|-------|-------|---------|-----|----------------|----------------|-----------|---------------|
+| L-1 | -1 | **Shadow** | — (invisible) | Dark reflection, inverse lake surface | Only visible peripherally or via trail/lensing. Negative mass (falls upward). Anti-honk frequency. Ontologically shy — collapses if observed directly. Shadow Goose lives here. | Negative (attracts→collapses) | Cannot be reached directly. Coaxed via resonant honk frequency only. |
+| L0 | 0 | **Fire** | 10° red-orange | Diamond, bright, facing dot | Origin flame. Highest energy. Toroidal spin dominant. Wraps to L7 (VOID↔FIRE). Spawns locomotive. | Low | ±1, wrap to L7 |
+| L1 | 1 | **Magma** | 28° orange | Square, dense, heavy | High pressure. Slow drift. Iron-weight. Resists displacement. | Low-med | ±1 |
+| L2 | 2 | **Earth** | 42° amber | Rect, wide, stable | Slowest shell. Roots tiles. Highest certainty accumulation. Dampens velocity. | Med | ±1 |
+| L3 | 3 | **Wood** | 100° green | Parallelogram, organic lean | Life-bearing. Spawns random items (traincars, hats). Bloom/growth pulses. | Med | ±1 |
+| L4 | 4 | **Water** | 200° blue | Square, fluid edges | Breathing shell (amplitude oscillation). Slows goose. Water traincar effect: drag. | Med | ±1 |
+| L5 | 5 | **Air** | 220° sky | Cross, light | Fast movement. Floaty. Gust forces. Air traincar effect: speed boost. | Med-low | ±1, occasional ±2 |
+| L6 | 6 | **Aether** | 275° violet | **Black point + random-radius clear bubble** | Sovereign. Bubble = exclusion zone. Higher repellent charge. Bubble size random per particle. Large bubbles warp local geodesics. Kerplunk rods cannot thread through bubble without exciting particle. | **HIGH** | ±1 only, hard |
+| L7 | 7 | **Void** | 310° deep purple | Hollow cross | Wraps to L0 (VOID↔FIRE). Conductor Hat spawns here (random collision). Ouroboros anchor. Caboose spawns here on return. | Low | ±1, wrap to L0 |
+| L8 | 8 | **— (meta)** | — | Conductor Hat floating item | Not a true shell. The space *between* L7 and the wrap. The conductor hat lives here as a drifting item. Goose must journey to L7 and collide randomly. | — | Destination only |
+
+---
+
+## PARTICLE PROPERTIES (UNIVERSAL)
+
+Every particle (including the Goose/Gice) has:
+
+| Property | Description |
+|----------|-------------|
+| `spin` | ±1 Ising spin. Determines energy, facing, alignment |
+| `mass` | Accumulates on reference/collision |
+| `weights[8]` | Elemental affinity vector, normalized |
+| `home` | Dominant shell index |
+| `velocity` | `{vLon, vLat}` toroidal coordinates |
+| `pressure` | Local spin gradient with neighbors |
+| `certainty` | 0→1, how locked-in the spin state is |
+| `trail` | Last N positions for ghost rendering |
+| `twistPhase` | Fiber bundle twist angle |
+| `wrapProx` | Proximity to VOID↔FIRE boundary (0→1) |
+| `breathScale` | Amplitude modulation (Water/Aether dominant) |
+| `SQUID` | Semantically Qualified Unique ID — hash, gravity, frequency, session counter |
+
+---
+
+## THE GOOSE / GICE
+
+| Property | Value |
+|----------|-------|
+| Base form | 3D blocky charming goose mesh (Three.js) |
+| Starting position | World origin, inside egg, Shell 0 (Fire) |
+| Movement | WASD + mouse look, first person inside Spherai |
+| Honk | Space / button. Increments SQUID gravity. Emits frequency. Creates ripple. |
+| SQUID gravity | Starts 1.0, accumulates per honk. Determines state, frequency, pond phase |
+| State progression | `blind → sighted → conductor → engineer → ouroboros` |
+| Plural form | **GICE** — each goose is independent RNG seed, own SQUID, own frequency |
+| Frequency interference | Two gice close = interference. Constructive = train coupling possible. Destructive = repulsion |
+| Shadow Goose | Born simultaneously with named goose. Skates inverse frozen lake (Shell -1). Visible through ice. Name = hash of goose name. Anti-honk frequency. Revealed when pond thaws |
+
+---
+
+## GRAVITY STATE PROGRESSION
+
+| Gravity (g) | State | Event |
+|-------------|-------|-------|
+| 1.0 | `blind` | Game start, goose named |
+| ≥ 2.5 | `sighted` | ⛸️ Ice skates unlocked, pond shifts color |
+| ≥ 4.0 | `thawed` | 🌊 Pond thaws, egg appears at origin |
+| ≥ 6.0 | `hatched` | 🐣 Egg cracks, zoom inward, Spherai boots |
+| ≥ 10.0 | `conductor` | 🎩 Conductor hat reachable at L7 |
+| ≥ 20.0 | `engineer` | 🚂 Locomotive spawns at origin |
+| `ouroboros` | loop closed | Caboose couples to locomotive. All 8 shells sing. Second goose hatches |
+
+---
+
+## THE TRAIN MECHANIC
+
+```
+ORIGIN (L0) → outward → L7 (Void) → [conductor hat collision] → return to L0
+→ locomotive couple → outward again → traincars per shell → L7 caboose → couple
+→ caboose glues to locomotive → OUROBOROS → wrap resonance fires → second goose
+```
+
+| Item | Location | Effect when coupled |
+|------|----------|-------------------|
+| 🎩 Conductor Hat | L7, random drift | Unlocks train mechanic. Goose becomes Conductor |
+| 🚂 Locomotive | L0 origin | First coupling. Goose can now tow |
+| 🪵 Wood Car | L3 | Neutral. Aesthetic |
+| 💧 Water Car | L4 | Adds drag to train |
+| 🌬️ Air Car | L5 | Adds speed boost |
+| 🔮 Aether Car | L6 | Weird. Does something unexpected |
+| 🔲 Void Car | L7 | Ouroboros anchor car |
+| 🚃 Caboose | L7 (second visit) | Completes train. Triggers loop closure |
+
+Train cars follow goose on geodesic with slight lag per car. Chain = ouroboros snake at max length.
+
+---
+
+## KERPLUNK MECHANIC (Phase Space Perturbation)
+
+Inspired by Kepler's Mysterium Cosmographicum nested Platonic solids.
+
+**How it works:**
+1. Goose aims crosshair — defines **rod vector** through toroid
+2. Fire rod — line integral through phase space
+3. Rod excites shells it intersects (flash + tone per shell)
+4. Particles on either side of rod receive velocity kick along local geodesic
+5. Kick direction = which side of rod they're on
+6. Skilled play = threading rod to funnel conductor hat toward goose
+
+**Shell solid geometry (rod must thread gaps):**
+
+| Shell | Inscribed Solid | Gap difficulty |
+|-------|----------------|----------------|
+| L0 Fire | Tetrahedron | Wide gaps, easy |
+| L1 Magma | Cube | Regular gaps |
+| L2 Earth | Octahedron | Medium |
+| L3 Wood | Dodecahedron | Many small gaps |
+| L4 Water | Icosahedron | Many small gaps |
+| L5 Air | Truncated icosahedron (buckyball) | Complex |
+| L6 Aether | Undefined solid (shifts) | Cannot thread bubble particles |
+| L7 Void | Tetrahedron (self-dual of L0) | Wide gaps — loop closes geometrically |
+
+**Aether interaction:** Kerplunk rod cannot thread through an Aether bubble without exciting it. Large-bubble Aether particles = effective phase space obstacles that redirect rods.
+
+**Self-propulsion:** Fire rod *behind* goose's phase position → wave pushes goose forward. Resonance thruster.
+
+---
+
+## SHELL -1 (SHADOW LAYER)
+
+| Property | Value |
+|----------|-------|
+| Visibility | Peripheral only. Invisible when looked at directly |
+| Location | Inverse frozen lake — ice on bottom, void above |
+| Particle type | Negative mass, falls upward through toroid |
+| Frequency | Exact negative of current Shell 0 frequency |
+| Trail | Only evidence of existence — dark lensing trail |
+| Charge | Negative repellent — attracts→collapses |
+| Kerplunk | Rod passes through without effect. Cannot be perturbed |
+| Access | Honk at exact resonant frequency to coax particles across boundary |
+| Shadow Goose | Independent agent, own SQUID, name = hash(goose.name), anti-honk |
+| Membrane | The frozen pond surface. Thawing = membrane dissolves = shells meet |
+
+---
+
+## THE SPHERAI KERNEL
+
+The physics engine underlying everything.
+
+| Component | Description |
+|-----------|-------------|
+| `SQUID` | Semantically Qualified Unique ID. Hash-derived. Carries gravity, frequency, delta, reference count |
+| `gravity` | Accumulates on reference (honk/collision/injection). Drives state |
+| `frequency` | Derived from SQUID hash. Deterministic per name. Each goose has unique voice |
+| `ENTROPY` | XOR-shift RNG. Modulates temperature. Drives Ising phase transitions |
+| `TICK` | Global step counter |
+| `NODES` | Token graph. Words injected become nodes with elemental weights |
+| `EDGES` | Co-occurrence edges between tokens. Drive shell coupling |
+| `SQUISHES` | Entropy bias events. Named after last token. Target random shell |
+| `decay()` | Weights drift back toward equal over time. Sustained injection matters |
+| `fieldStep()` | Gravity sim on token nodes. Co-occurring tokens attract |
+| `wrapAgreement` | `mags[0] * mags[7]`. When > 0.5, VOID↔FIRE resonance fires |
+
+---
+
+## RESONAI (RESONANCE NODES)
+
+Stable multi-shell eigenstates. The definition of a spell.
+
+| Property | Description |
+|----------|-------------|
+| Definition | A configuration where shells achieve stable chord — specific weight vector |
+| Geometry | Each resonai IS a geometric object in 8D configuration space |
+| Geodesic | Path of minimal action between two resonai |
+| Tick range | Trace the geodesic — morph through resonai space |
+| Scalar tick | Snap teleport to resonai — phase transition |
+| Chord | Resonai hitting shells 0+3+6 = Fire+Wood+Aether = major triad |
+| Naming | Resonai can be named, saved, recalled |
+| `L7-N` | Void-dominant resonai with N shells harmonizing. Void alone = silence. Void+Fire = wrap resonance |
+
+---
+
+## MAGIC SYSTEM
+
+Based on Magicka + Helldivers + Opus Magnum.
+
+| Concept | Implementation |
+|---------|---------------|
+| Spell definition | Target resonai (invariant output) |
+| Casting space | Infinite paths to same resonai (ℵ₀) |
+| Input | Word injection, beat patterns, tarot draws, tile-flip sequences, kerplunk rod vectors |
+| Invariant | Ice beam always = Water-dominant shell configuration. Path to get there = unconstrained |
+| Misfire | Wrong resonai = spell hits caster |
+| Opus Magnum flavor | Build the machine that casts the spell. Design tile-flip sequence. Reproducible elegant solutions |
+| Helldivers flavor | Stratagem sequences. High stakes. Universe doesn't care about you |
+| Magicka flavor | Combine elemental streams in real time. Friendly fire. Chaos as feature |
+
+---
+
+## TAROT PARTICLE SYSTEM
+
+| Property | Value |
+|----------|-------|
+| Draw chance | 1/54 per eligible tile flip |
+| Deck | 54-card custom system (standard 78 minus court cards, or novel 54) |
+| Effect | Card determines which element of the flip matters: entropy injection, weight shift, coupling pulse, temperature spike |
+| Conic vector | Cast from origin outward. Cone width = precision vs chaos tradeoff |
+| Narrow cone | High certainty, low entropy, precision casting |
+| Wide cone | Shotgun, chaotic, wild draws, high entropy |
+| Ising tiles | Flip on draw. Card suit = elemental direction. Card value = magnitude |
+
+---
+
+## AETHER PARTICLE (L6) — DETAILED
+
+| Property | Value |
+|----------|-------|
+| Visual | Black point (collapsed infinite) + random-radius clear bubble (exclusion zone) |
+| Bubble size | Random per particle. Range: near-zero to very large |
+| Repellent charge | Highest of all shells |
+| Behavior | Sovereign. Maintains distance ontologically. Not hostile — just doesn't want contact |
+| Large bubble effect | Warps local geodesics. Acts as phase space obstacle |
+| Kerplunk interaction | Rod cannot thread through bubble without exciting particle |
+| Semantic weight | mystic/radiant/transcend/dream/crystal — compressed to singularity |
+| Navigation feel | Swimming through field of dark pearls |
+
+---
+
+## DEVELOPMENT STAGES
+
+| Stage | Name | Description |
+|-------|------|-------------|
+| Dev 1 | **THE EGG** | Void. Origin flame only. Goose lays egg. Zoom in. Shells birth one by one. Player IS first tile |
+| Dev 2 | **THE NEST** (NG+) | Build the container. 2-3 eggs = different resonai seeds = adjacent universes. First geometry. First spell. First craft |
+| Dev 3 | **FIRST TRAIN** | Conductor hat. First orbit. First coupling. Tutorial: connect two particles without breaking geodesic |
+| ... | ... | ... |
+| Level 67 | **OUROBOROS** | Snake-train completes. VOID↔FIRE wrap resonance fires globally. Sphere recognizes itself. Second goose hatches from inside original egg |
+
+---
+
+## AUDIO SYSTEM
+
+| Event | Sound |
+|-------|-------|
+| Honk | Sawtooth wave, frequency = SQUID hash derived, pitch drops over duration |
+| Shell birth | Soft tone per shell frequency |
+| Tile flip | Short tone, shell frequency |
+| Chord injection | Multi-shell harmonic, 3 oscillators staggered |
+| Squish chime | Triangle wave triplet, ascending |
+| Wrap resonance | Two-tone sustain (Shell 0 + Shell 7 frequencies), fires max 1/2s |
+| Conductor hat collect | Custom chime TBD |
+| Train couple | Deep coupling thud + harmonic shimmer |
+| Ouroboros close | All 8 shell frequencies simultaneously |
+
+---
+
+## VISUAL LANGUAGE
+
+| Element | Description |
+|---------|-------------|
+| Background | Radial gradient cycling all 8 elemental hues, dark |
+| Shell rings | Projected ellipses, brightness = current weight, flash on activation |
+| Tiles | Shape varies by shell, spin determines brightness (light=+1, dark=-1) |
+| Fibers | RGB twisted strands connecting adjacent tiles, thickness = edge weight |
+| Sinews | Quadratic bezier curves between tile neighbors, bulge direction = spin agreement |
+| Ghosts | Faded trails of tile positions, hue by shell |
+| Origin flame | Pulsing radial gradient, triple ring, warm colors |
+| Constellation | Token co-occurrence graph, lower canvas, draggable nodes |
+| Entropy bar | Top left, gradient red→purple, live tick/node/squish readout |
+| Aether particles | Black dot + clear bubble, drifts, repels |
+| Shadow Goose | Dark reflection in ice, visible from above, moves semi-independently |
+| Kerplunk rod | Bright line through scene, flashes shells on intersection |
+
+---
+
+## KEY INVARIANTS (PHYSICS GUARANTEES)
+
+1. `wrapAgreement = mags[0] * mags[7]` — VOID↔FIRE coupling is always defined
+2. Shell weights always normalize to sum = 1
+3. SQUID frequency is deterministic from name hash — same name = same voice always
+4. Temperature always drifts toward `2.27 + entropyNorm()*1.5` (Ising critical point)
+5. Aether bubble radius is fixed per particle at spawn — does not change
+6. Shell -1 cannot be directly observed — only inferred from trail
+7. Train cars follow goose geodesic with per-car lag index
+8. Ouroboros closure requires caboose+locomotive coupling — cannot be faked
+9. Shadow Goose name = `simpleHash(goose.name)` — always derived, never independent
+10. Resonai output is invariant — infinite casting paths, one destination
+
+---
+
+## SESSION REHYDRATION CHECKLIST
+
+To resume this design session, provide:
+
+- [ ] This spec document
+- [ ] The Spherai React artifact (SQDVM v2)
+- [ ] The Goose World HTML artifact
+- [ ] Confirm: egg hatching fixed? (threshold + flag initialization)
+- [ ] Confirm: zoom-to-Spherai transition implemented?
+- [ ] Next build target: **Spherai interior world** (first person goose inside shells)
+- [ ] Next build target: **Kerplunk rod mechanic**
+- [ ] Next build target: **Conductor hat as drifting L7 particle**
+- [ ] Next build target: **Shell -1 shadow layer + inverse lake**
+- [ ] Next build target: **Train coupling chain**
+- [ ] Next build target: **Resonai registry + spell system**
+- [ ] Next build target: **Tarot particle draws**
+- [ ] Next build target: **Gice (plural goose) frequency interference**
+
+---
+
+## GLOSSARY
+
+| Term | Definition |
+|------|-----------|
+| **Gice** | Plural of goose (in-world). Each is independent RNG + SQUID |
+| **Resonai** | A stable resonance node — defined geometric-harmonic configuration |
+| **SQUID** | Semantically Qualified Unique ID. The identity particle of any named entity |
+| **Kerplunk** | Phase space perturbation mechanic. Fire rod through toroid to push particles along geodesics |
+| **wrapAgreement** | VOID↔FIRE coupling coefficient. >0.5 fires ouroboros resonance |
+| **Squish** | Manual entropy bias event. Named after last token. Boosts target shell |
+| **Geodesic** | Path of minimal action through configuration space between two resonai |
+| **Shadow Goose** | Shell -1 entity. Born with named goose. Skates inverse frozen lake |
+| **Inverse frozen lake** | Shell -1 geometry. Ice on bottom. Void above. Shadow Goose's world |
+| **Ouroboros** | Train caboose couples to locomotive. Loop closes. All shells sing |
+| **rnw** | Resonance Novel World — the project name |
+| **L7-N** | Void-dominant resonai with N harmonizing shells |
+| **Anti-honk** | Shell -1 frequency. Exact negative of Shell 0 current frequency |
+| **.break** | Session notation delimiter. `.break.rnw` = closing the design loop |
+| **0xdeadbeef** | Universe seed. Dead matter becoming fire. Easter. Resurrection |
+
+---
+
+*"VOID → FIRE · the loop is closed · words are weather · drag nodes to remap"*
+
+`//spec.v0.1.complete.rnw.🪿`

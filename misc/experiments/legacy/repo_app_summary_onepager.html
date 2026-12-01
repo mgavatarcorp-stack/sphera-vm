@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sphera App Summary</title>
+  <style>
+    @page {
+      size: Letter;
+      margin: 0.45in;
+    }
+
+    :root {
+      --ink: #172033;
+      --muted: #53607a;
+      --line: #d9dfeb;
+      --accent: #0f6b5b;
+      --accent-soft: #e8f4f1;
+      --bg: #fbfcfe;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Segoe UI", Arial, sans-serif;
+      font-size: 11px;
+      line-height: 1.25;
+    }
+
+    .page {
+      width: 100%;
+      max-width: 8.5in;
+      min-height: 10.1in;
+      margin: 0 auto;
+      padding: 0;
+    }
+
+    .title {
+      border-bottom: 2px solid var(--line);
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      margin: 0 0 2px 0;
+      font-size: 22px;
+      line-height: 1.05;
+      letter-spacing: 0.2px;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      gap: 12px;
+    }
+
+    section {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 11px;
+      break-inside: avoid;
+      background: white;
+      margin-bottom: 10px;
+    }
+
+    h2 {
+      margin: 0 0 6px 0;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--accent);
+    }
+
+    p {
+      margin: 0;
+    }
+
+    ul {
+      margin: 0;
+      padding-left: 16px;
+    }
+
+    li {
+      margin: 0 0 4px 0;
+    }
+
+    .chip {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+      margin-bottom: 5px;
+    }
+
+    .small {
+      color: var(--muted);
+      font-size: 9.5px;
+      line-height: 1.25;
+    }
+
+    .mono {
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="title">
+      <h1>Sphera / NOS Interface Summary</h1>
+      <div class="subtitle">One-page repo-backed overview of the app artifacts in <span class="mono">experiments/</span></div>
+    </div>
+
+    <div class="grid">
+      <div>
+        <section>
+          <h2>What It Is</h2>
+          <p>Sphera is described in the repo as a modular memory-augmentation framework for LLMs with voice-primary interaction, modular "Spherai" agents, and reset-resilient state handling. The code present here is an experiments/prototype workspace with browser-based visual interfaces, audio interactions, and a small Python TTS demo.</p>
+        </section>
+
+        <section>
+          <h2>Who It&apos;s For</h2>
+          <p><span class="chip">Not found in repo</span></p>
+          <p>Formal persona documentation is not present. Closest evidence suggests a solo builder/operator exploring a bespoke, voice-forward cognitive interface for personal navigation, memory, and modular agent workflows.</p>
+        </section>
+
+        <section>
+          <h2>What It Does</h2>
+          <ul>
+            <li>Runs browser-based sphere/canvas simulations with interactive controls such as pause, temperature, damping, and gravity.</li>
+            <li>Uses React + Babel in some HTML prototypes and plain canvas JavaScript in others.</li>
+            <li>Generates audio feedback in-browser through the Web Audio API.</li>
+            <li>Provides a Python text-to-speech proof of concept using <span class="mono">pyttsx3</span>.</li>
+            <li>Defines a tri-strata memory model: Session, Persistent JSON graph, and Vault.</li>
+            <li>Defines modular Spherai agents and navigation/boot commands such as <span class="mono">/spawn</span>, <span class="mono">/sight</span>, <span class="mono">/home</span>, and <span class="mono">/checkpoint</span>.</li>
+            <li>Stores a NOS system snapshot with static commands, boot sequence, session state, and DKP progression data.</li>
+          </ul>
+        </section>
+      </div>
+
+      <div>
+        <section>
+          <h2>How It Works</h2>
+          <ul>
+            <li><strong>UI layer:</strong> Standalone HTML prototypes under <span class="mono">modules/spherai/</span> and <span class="mono">pre.alpha.feats/</span>; some mount React from CDN and transpile inline JSX with Babel, others draw directly to canvas.</li>
+            <li><strong>Interaction layer:</strong> Browser controls update in-memory simulation state for tiles, shells, magnetization, and selection; the Python demo speaks fixed phrases via local TTS.</li>
+            <li><strong>Audio layer:</strong> Browser prototypes create oscillators/gain nodes for tones and honks; the Python script uses <span class="mono">pyttsx3</span> for voice output.</li>
+            <li><strong>State/model layer:</strong> Repo docs specify an LLM bridge, modular Spherai threads, and three memory strata with flow from Session to Persistent to Vault based on thresholds.</li>
+            <li><strong>Data artifacts:</strong> <span class="mono">complete_system_state_with_cid_code.json</span> captures NOS boot/state structures such as Static Library, Flux Capacitor, Module System, and DKP System.</li>
+          </ul>
+        </section>
+
+        <section>
+          <h2>How To Run</h2>
+          <ul>
+            <li>Open a browser prototype directly, e.g. <span class="mono">modules/spherai/A.alpha.1.html</span> or <span class="mono">modules/spherai/sphera.pixel.html</span>.</li>
+            <li>For React-based HTML files, use a browser with internet access because the repo loads React/ReactDOM/Babel from CDNJS.</li>
+            <li>For the Python voice demo: <span class="mono">pip install pyttsx3</span> then <span class="mono">python pre.alpha.feats/main.py</span>.</li>
+            <li><span class="chip">Not found in repo</span> Package manifest, unified install script, test command, and production deployment instructions.</li>
+          </ul>
+        </section>
+
+        <section>
+          <h2>Repo Evidence</h2>
+          <p class="small">
+            Core description and architecture: <span class="mono">byte.txt/SPHERA SYSTEM ARCHITECTURE v0.2.txt</span>.<br>
+            Browser prototypes: <span class="mono">modules/spherai/A.alpha.1.html</span>, <span class="mono">modules/spherai/sphera.pixel.html</span>, <span class="mono">modules/spherai/preview.html</span>.<br>
+            Python voice demo: <span class="mono">pre.alpha.feats/main.py</span>.<br>
+            NOS state snapshot: <span class="mono">root/complete_system_state_with_cid_code.json</span>.
+          </p>
+        </section>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

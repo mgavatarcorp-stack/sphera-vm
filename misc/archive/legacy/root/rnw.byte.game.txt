@@ -1,0 +1,130 @@
+Memory updated
+Here is the Command Module Definition Table added to the Static Library as requested:
+________________________________________
+Command Module Definition Table
+Module Group Code (MGC)	Module Code	Description
+cmd.uc.001	User Commands	Commands issued by users to control Interface functions and their environment.
+cmd.pc.001	Player Commands	Commands tied to player actions within the reality modules.
+cmd.cc.001	Character Commands	Commands that apply to NPCs or game-controlled characters.
+cmd.ac.001	Agent Commands	Commands for controlling agents, including entities that assist or hinder users.
+cmd.ec.001	Entity Commands	Commands for interactions with environment entities, objects, or system elements.
+cmd.prc.001	Process Commands	Commands for managing processes or operations within the Interface, such as system state changes or dynamic adjustments.
+Interface Communication Modes
+Abbreviation	Description
+v	Voice. Represents voice input or output.
+t	Text. Represents text input or output.
+i/o	Input/output structure, describing how elements interact.
+r	Read. Represents read-only access to text.
+w	Write. Represents write access to text.
+t/p	Text input, print output. Input is text, output is printed text.
+User and Gameplay Elements
+Term	Description
+User	The primary entity representing an individual in Interface.
+Player Sheet	Tracks a player's stats, skills, inventory, and more.
+Character Sheet	Outlines attributes, skills, and inventory of NPCs or game entities.
+Alignment	Categorizes actions as benevolent, malevolent, benign, or malignant.
+Bio	A record of a user's history and actions in Interface.
+Dossier	A detailed file on a player or character's actions and skills.
+Resume	Summarizes a user's contributions and experiences.
+Hidden/Visible	Indicates if an element is accessible or viewable by the user.
+Encrypted/Unencrypted	Indicates if data is secured through encryption.
+DKP Module:
+•	Tracks points earned by players.
+•	Points can be spent or lost based on in-game events.
+•	Can be used to unlock new abilities, resources, or privileges.
+Let’s break down the game logic, player state, and how these variables are tracked in tables so you can visualize the relationships more easily. We'll cover player tracking, game state, and API connections using basic tables. Later, these concepts can be implemented in JSON or any other structured format.
+________________________________________
+Player State Table
+Variable	Description	Example
+playerUID	Unique identifier for each player	P123456
+player_name	Player’s chosen display name	MysticAva
+DKP	Deep Knowledge Points, earned through exploration	150
+player_level	Current rank or tier (optional)	Level 3
+faction	The faction or alliance the player belongs to	Hackers
+player_status	Active, dormant, or banned (e.g., after permadeath)	Active
+inventory	Items or modules the player currently holds	['FileKey', 'Grimoire']
+player_location	Current location in the virtual file system	/home/player/secret
+save_state	Serialized representation of player state (for saving progress)	JSON of state
+playerUIDs	Historical data for past UIDs (e.g., after permadeath)	["P123456", "P987654"]
+________________________________________
+File System and Game World State Table
+Variable	Description	Example
+file_path	The directory path for each file	/home/player/secret_folder
+file_name	The name of the file or folder	hidden_grimoire.txt
+file_status	Opened, hidden, encrypted, locked, deleted	hidden
+file_content	The lore or data stored in the file	"This is ancient lore..."
+module_assigned	Which module controls file actions (if any)	CMD.PC.HCK
+time_created	When the file was created	2024-10-07 18:30:00 UTC
+time_modified	When the file was last updated	2024-10-08 10:45:00 UTC
+trigger_event	Event triggered by opening or manipulating file	Unlock Module
+file_hash	Hash for encryption or checksum purposes	8a7f6e4a123
+________________________________________
+Modules and Interaction States Table
+Variable	Description	Example
+module_code	Code that identifies the module	CMD.PC.INI
+module_name	Human-readable name of the module	Command Module Init
+module_status	Active, disabled, or unlocked	Active
+trigger_action	What the module does when executed	Unlock Grimoire
+associated_UID	The player or object this module interacts with	P123456
+trigger_condition	Conditions under which the module activates	DKP > 100
+time_last_run	The last time the module was executed	2024-10-08 14:30:00 UTC
+error_state	Whether the module has encountered an error	None
+________________________________________
+Game Epoch and Permadeath Table
+Variable	Description	Example
+epoch_number	Current epoch cycle of the game	1
+epoch_start	Time the epoch began	2024-10-01 00:00:00 UTC
+epoch_end	Time the epoch will end	2025-01-01 00:00:00 UTC
+player_survival_status	Whether a player survived the epoch	Survived
+player_permadeath	Status if player has faced permadeath	Yes or No
+new_UID_assigned	If a player has received a new playerUID post-death	P987654
+________________________________________
+API Endpoints for Player and Game State Updates
+Endpoint	Purpose	Example Response
+GET /player/{playerUID}	Fetch player data (name, DKP, location)	{ player_name: "Ava", DKP: 150, location: "/home" }
+POST /player/{playerUID}/move	Update player location	{ status: "Success", new_location: "/home/secret" }
+GET /file/{file_path}	Retrieve file contents and status	{ file_name: "grimoire.txt", content: "Ancient secrets", status: "hidden" }
+POST /file/{file_path}/unlock	Change file status (e.g., unlock, decrypt)	{ status: "unlocked", content: "You have unlocked the Grimoire" }
+POST /module/execute	Execute a module for player (e.g., attack)	{ status: "Success", result: "Player attacked, DKP drained" }
+________________________________________
+Game Logic in JSON Representation
+Here’s a simple JSON example for player data, file system state, and module execution:
+json
+Copy code
+{
+  "player": {
+    "playerUID": "P123456",
+    "player_name": "MysticAva",
+    "DKP": 150,
+    "player_level": 3,
+    "faction": "Hackers",
+    "inventory": ["FileKey", "Grimoire"],
+    "location": "/home/secret_folder",
+    "status": "Active"
+  },
+  "file_system": {
+    "file_path": "/home/secret_folder/grimoire.txt",
+    "file_status": "hidden",
+    "file_content": "This is ancient lore...",
+    "module_assigned": "CMD.PC.HCK",
+    "last_modified": "2024-10-08T10:45:00Z"
+  },
+  "module_execution": {
+    "module_code": "CMD.PC.INI",
+    "module_name": "Command Module Init",
+    "trigger_condition": "DKP > 100",
+    "associated_UID": "P123456",
+    "action_taken": "Unlock Grimoire",
+    "timestamp": "2024-10-08T14:30:00Z"
+  }
+}
+________________________________________
+How the Game State Works:
+1.	Player State: Tracks progress, DKP, faction membership, inventory, and location in the virtual system. This is updated continuously through the API.
+2.	File System State: The game's lore and puzzle pieces are stored in the virtual file system. Players interact with files and folders, opening or manipulating them based on their actions and DKP.
+3.	Module Execution: Modules act as game mechanics, triggered based on certain conditions (like having enough DKP or discovering a hidden directory). They interact with the player state and file system to change the game world.
+4.	API Connections: All player actions, file manipulations, and module executions are handled via API requests and responses that update the backend database in real time.
+________________________________________
+Next Steps:
+•	Game Logic Flow: Begin defining the flow of how game state will be updated in real time as players explore, gain DKP, or execute modules. Use the tables to track variables and ensure that all interactions are recorded.
+•	JSON Implementation: These tables should then be translated into JSON or a database schema to ensure seamless game state management and real-time updates.

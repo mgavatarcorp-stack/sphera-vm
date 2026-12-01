@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>field.gallery</title>
+<style>
+  :root {
+    --paper: #f5efe2;
+    --paper-deep: #ece1cf;
+    --ink: #1d2b2d;
+    --muted: #6f786f;
+    --line: rgba(29, 43, 45, 0.14);
+    --moss: #42624d;
+    --rust: #8c5e45;
+    --gold: #b5914f;
+    --card: rgba(255, 252, 245, 0.82);
+    --shadow: 0 18px 60px rgba(39, 29, 20, 0.08);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    color: var(--ink);
+    font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
+    background:
+      radial-gradient(circle at top, rgba(181, 145, 79, 0.12), transparent 28%),
+      radial-gradient(circle at bottom right, rgba(66, 98, 77, 0.09), transparent 22%),
+      linear-gradient(180deg, #f8f3e9, #efe6d5);
+  }
+
+  .grain {
+    min-height: 100vh;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.05), rgba(255,255,255,0.05)),
+      repeating-linear-gradient(
+        90deg,
+        rgba(29,43,45,0.01) 0,
+        rgba(29,43,45,0.01) 1px,
+        transparent 1px,
+        transparent 7px
+      );
+  }
+
+  .shell {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 32px 24px 48px;
+  }
+
+  .eyebrow {
+    display: inline-block;
+    margin-bottom: 12px;
+    padding: 6px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: rgba(66, 98, 77, 0.06);
+    color: var(--moss);
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+  }
+
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) 360px;
+    gap: 18px;
+    align-items: start;
+    margin-bottom: 18px;
+  }
+
+  h1 {
+    margin: 0 0 10px;
+    font-size: clamp(42px, 7vw, 88px);
+    line-height: 0.88;
+    letter-spacing: -2px;
+  }
+
+  .lead {
+    margin: 0;
+    max-width: 780px;
+    color: var(--muted);
+    font-size: 19px;
+    line-height: 1.55;
+  }
+
+  .panel,
+  .card,
+  .artifact {
+    border: 1px solid var(--line);
+    background: var(--card);
+    backdrop-filter: blur(8px);
+    box-shadow: var(--shadow);
+  }
+
+  .panel {
+    border-radius: 26px;
+    padding: 18px;
+  }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .stat {
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 12px;
+    background: rgba(255,255,255,0.4);
+  }
+
+  .stat-label {
+    color: var(--muted);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    font-family: Consolas, "Courier New", monospace;
+  }
+
+  .stat-value {
+    margin-top: 8px;
+    font-size: 22px;
+    line-height: 1;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1.1fr 0.9fr;
+    gap: 18px;
+    margin-top: 18px;
+  }
+
+  .card {
+    border-radius: 24px;
+    overflow: hidden;
+  }
+
+  .card-head {
+    padding: 16px 18px;
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(66, 98, 77, 0.05), rgba(255,255,255,0));
+  }
+
+  .card-head h2,
+  .section h3 {
+    margin: 0 0 6px;
+    color: var(--moss);
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1.1px;
+  }
+
+  .card-head p,
+  .section p,
+  li,
+  .micro {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.5;
+    font-family: Consolas, "Courier New", monospace;
+  }
+
+  .section {
+    padding: 16px 18px;
+    border-top: 1px solid var(--line);
+  }
+
+  .section:first-child {
+    border-top: 0;
+  }
+
+  ul {
+    margin: 0;
+    padding-left: 18px;
+  }
+
+  .artifact-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .artifact {
+    border-radius: 20px;
+    overflow: hidden;
+  }
+
+  .artifact-top {
+    aspect-ratio: 4 / 3;
+    position: relative;
+    border-bottom: 1px solid var(--line);
+    background:
+      radial-gradient(circle at 40% 35%, rgba(66,98,77,0.14), transparent 28%),
+      radial-gradient(circle at 65% 55%, rgba(140,94,69,0.14), transparent 30%),
+      linear-gradient(180deg, #fffdf7, #efe6d5);
+  }
+
+  .artifact-top::before,
+  .artifact-top::after {
+    content: "";
+    position: absolute;
+    inset: 12% 10%;
+    border-radius: 50%;
+    border: 1px solid rgba(29, 43, 45, 0.11);
+    transform: rotate(-8deg);
+  }
+
+  .artifact-top::after {
+    inset: 24% 18%;
+    border-color: rgba(140, 94, 69, 0.18);
+    transform: rotate(12deg);
+  }
+
+  .artifact-body {
+    padding: 14px;
+  }
+
+  .artifact-title {
+    margin-bottom: 5px;
+    font-size: 18px;
+  }
+
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  .chip {
+    display: inline-block;
+    padding: 4px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: rgba(255,255,255,0.55);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--moss);
+    font-family: Consolas, "Courier New", monospace;
+  }
+
+  .manifest {
+    margin-top: 10px;
+    padding: 14px;
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    background: rgba(255,255,255,0.44);
+    white-space: pre-wrap;
+    color: var(--ink);
+    font-size: 12px;
+    line-height: 1.5;
+    font-family: Consolas, "Courier New", monospace;
+  }
+
+  .linkbar {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+  }
+
+  a.action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: rgba(255,255,255,0.65);
+    color: var(--ink);
+    text-decoration: none;
+    font-size: 12px;
+    font-family: Consolas, "Courier New", monospace;
+  }
+
+  @media (max-width: 1080px) {
+    .hero,
+    .grid,
+    .artifact-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="grain">
+  <div class="shell">
+    <div class="eyebrow">field.gallery / concept file</div>
+
+    <section class="hero">
+      <div class="panel">
+        <h1>field.gallery</h1>
+        <p class="lead">A quiet gallery for frozen field artifacts. Instead of trying to be the whole mythology at once, this gives the work a clear destination: grow a living field, pause it, shape it, sign it with sound, and keep the resulting artifact.</p>
+        <div class="linkbar">
+          <a class="action" href="A.alpha.2.html">Open A.alpha.2</a>
+          <a class="action" href="A.alpha.1.html">Compare A.alpha.1</a>
+        </div>
+      </div>
+
+      <aside class="panel">
+        <div class="stat-grid">
+          <div class="stat">
+            <div class="stat-label">Purpose</div>
+            <div class="stat-value">Gallery</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Current Input</div>
+            <div class="stat-value">Paused fields</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Current Medium</div>
+            <div class="stat-value">Image + tone</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Tone</div>
+            <div class="stat-value">Quiet</div>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <section class="grid">
+      <article class="card">
+        <div class="card-head">
+          <h2>Why This Exists</h2>
+          <p>This is the simpler, more defensible point of the project: not an entire operating system yet, but a place where field-based artifacts can live with dignity.</p>
+        </div>
+        <div class="section">
+          <h3>Core Thesis</h3>
+          <ul>
+            <li>The live field is the instrument.</li>
+            <li>The frozen frame is the artifact.</li>
+            <li>The paused audio signature is the artifact’s breath.</li>
+            <li>The gallery is where these artifacts become legible and collectible.</li>
+          </ul>
+        </div>
+        <div class="section">
+          <h3>Curation Rules</h3>
+          <ul>
+            <li>Do not save every frame. Save only intentional pauses.</li>
+            <li>Each artifact should keep its field settings, seed, capture time, and signature summary.</li>
+            <li>The gallery should favor calm presentation over dashboard noise.</li>
+            <li>Artifacts should read like plates, leaves, impressions, relics, or specimens.</li>
+          </ul>
+        </div>
+        <div class="section">
+          <h3>First Practical Scope</h3>
+          <ul>
+            <li>Freeze a frame from <code>A.alpha.2</code>.</li>
+            <li>Export image + settings snapshot.</li>
+            <li>Store a short signature descriptor.</li>
+            <li>Render the saved artifact as a card in the gallery.</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>Artifact Schema</h2>
+          <p>A lightweight shape for what one saved work might carry forward.</p>
+        </div>
+        <div class="section">
+          <div class="manifest">{
+  "title": "Field Study 0001",
+  "source": "A.alpha.2",
+  "captured_at": "pause event",
+  "field": {
+    "seed": "not implemented yet",
+    "max_particles": 140,
+    "orbit_strength": 0.44,
+    "radial_wave": 0.31,
+    "field_curl": 0.14,
+    "trail_fade": 0.028
+  },
+  "signature": {
+    "shape_points": 48,
+    "mode": "soft one-shot",
+    "summary": "count / speed / radius"
+  },
+  "exports": {
+    "image": "future",
+    "settings": "future"
+  }
+}</div>
+        </div>
+        <div class="section">
+          <h3>Editorial Direction</h3>
+          <p>Keep the gallery restrained, almost archival. This should feel closer to a cabinet of pressure prints than to a feed.</p>
+        </div>
+      </article>
+    </section>
+
+    <section class="card" style="margin-top:18px;">
+      <div class="card-head">
+        <h2>Specimen Wall</h2>
+        <p>Placeholder cards for the kind of objects the gallery could eventually hold.</p>
+      </div>
+      <div class="section">
+        <div class="artifact-grid">
+          <article class="artifact" id="artifact-field-study-0001">
+            <div class="artifact-top"></div>
+            <div class="artifact-body">
+              <div class="artifact-title">Field Study 0001</div>
+              <div class="micro">A pale orbital field darkened slowly at the outer ring, then paused while still breathing.</div>
+              <div class="meta">
+                <span class="chip">paper field</span>
+                <span class="chip">soft tone</span>
+                <span class="chip">pause artifact</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="artifact" id="artifact-drift-study">
+            <div class="artifact-top" style="background:
+              radial-gradient(circle at 34% 32%, rgba(53,92,140,0.10), transparent 24%),
+              radial-gradient(circle at 70% 62%, rgba(181,145,79,0.16), transparent 28%),
+              linear-gradient(180deg, #fffdf7, #ecdfca);"></div>
+            <div class="artifact-body">
+              <div class="artifact-title">Field Plate / Drift Study</div>
+              <div class="micro">A slower, denser capture where the signature resolves into a shorter, warmer chord.</div>
+              <div class="meta">
+                <span class="chip">dense shading</span>
+                <span class="chip">warm signature</span>
+                <span class="chip">study</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="artifact" id="artifact-quiet-plate">
+            <div class="artifact-top" style="background:
+              radial-gradient(circle at 55% 34%, rgba(66,98,77,0.16), transparent 24%),
+              radial-gradient(circle at 40% 66%, rgba(140,94,69,0.10), transparent 28%),
+              linear-gradient(180deg, #fffef9, #efe5d2);"></div>
+            <div class="artifact-body">
+              <div class="artifact-title">Quiet Plate / Shell Resonance</div>
+              <div class="micro">A more structured specimen where the field settled into shell bands before freezing into a pale plate.</div>
+              <div class="meta">
+                <span class="chip">shell bands</span>
+                <span class="chip">quiet plate</span>
+                <span class="chip">resonance</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="artifact" id="artifact-silt-memory">
+            <div class="artifact-top" style="background:
+              radial-gradient(circle at 28% 40%, rgba(181,145,79,0.16), transparent 26%),
+              radial-gradient(circle at 72% 58%, rgba(66,98,77,0.12), transparent 30%),
+              linear-gradient(180deg, #fffcf3, #e6dbc4);"></div>
+            <div class="artifact-body">
+              <div class="artifact-title">Silt Memory / Leaf Index</div>
+              <div class="micro">An artifact with heavier sediment at the edge, reading more like collected dust than active orbit.</div>
+              <div class="meta">
+                <span class="chip">sediment</span>
+                <span class="chip">leaf index</span>
+                <span class="chip">archive</span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>✦ SQUIDVM v0.4 ✦ 3BODY NAPSTER WORLD ✦ TOM'S UNIVERSE ✦</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Bungee+Shade&family=Bungee&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=VT323&family=Bungee&family=Press+Start+2P&display=swap');
+
+:root {
+  --hot-pink: #ff006e;
+  --electric-blue: #3a86ff;
+  --acid-green: #ccff00;
+  --deep-purple: #6a0dad;
+  --napster-orange: #ff6b00;
+  --myspace-bg: #0a0010;
+  --star-white: #ffffcc;
+  --teal: #00ffcc;
+  --blood: #ff0033;
+}
+
+* { box-sizing:border-box; margin:0; padding:0; }
+
+body {
+  background: var(--myspace-bg);
+  font-family: 'VT323', monospace;
+  overflow: hidden;
+  width: 100vw; height: 100vh;
+  cursor: crosshair;
+}
+
+/* SCANLINES */
+body::before {
+  content:'';
+  position:fixed; inset:0; z-index:999; pointer-events:none;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent, transparent 2px,
+    rgba(0,0,0,0.08) 2px, rgba(0,0,0,0.08) 4px
+  );
+}
+
+/* MARQUEE BANNER TOP */
+#marquee-wrap {
+  position:fixed; top:0; left:0; right:0; z-index:200;
+  background: linear-gradient(90deg, #ff006e, #6a0dad, #3a86ff, #ff6b00, #ccff00, #ff006e);
+  background-size: 400%;
+  animation: gradshift 3s linear infinite;
+  padding: 3px 0;
+  border-bottom: 2px solid #fff;
+  overflow:hidden; white-space:nowrap;
+}
+@keyframes gradshift { 0%{background-position:0%} 100%{background-position:400%} }
+#marquee-inner {
+  display:inline-block;
+  animation: marquee 18s linear infinite;
+  font-family:'VT323',monospace; font-size:16px; color:#fff;
+  text-shadow: 0 0 8px #fff, 0 0 16px var(--hot-pink);
+  letter-spacing:2px;
+}
+@keyframes marquee { 0%{transform:translateX(100vw)} 100%{transform:translateX(-100%)} }
+
+/* NAPSTER TOOLBAR */
+#napster-bar {
+  position:fixed; top:26px; left:0; right:0; z-index:190;
+  background: rgba(10,0,16,0.97);
+  border-bottom: 2px solid var(--hot-pink);
+  display:flex; align-items:center; gap:0;
+  padding: 0 12px;
+  height: 48px;
+}
+.nap-logo {
+  font-family:'Bungee',sans-serif; font-size:20px;
+  background: linear-gradient(90deg, var(--hot-pink), var(--napster-orange));
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+  margin-right:16px; letter-spacing:2px; white-space:nowrap;
+}
+.nap-btn {
+  font-family:'VT323',monospace; font-size:15px;
+  background: transparent; border: 1px solid transparent;
+  color: var(--acid-green); padding: 4px 10px;
+  cursor:pointer; transition: all 0.15s; letter-spacing:1px;
+  white-space:nowrap;
+}
+.nap-btn:hover { border-color:var(--acid-green); background:rgba(204,255,0,0.1); text-shadow:0 0 8px var(--acid-green); }
+.nap-btn.hot { color:var(--hot-pink); }
+.nap-btn.hot:hover { border-color:var(--hot-pink); background:rgba(255,0,110,0.1); }
+.nap-btn.blue { color:var(--electric-blue); }
+.nap-btn.blue:hover { border-color:var(--electric-blue); }
+#status-pills { display:flex; gap:8px; margin-left:auto; align-items:center; }
+.pill {
+  font-family:'VT323',monospace; font-size:13px; padding:2px 8px;
+  border:1px solid; border-radius:0;
+  animation: pillglow 2s ease-in-out infinite alternate;
+}
+.pill.blind { color:var(--teal); border-color:var(--teal); }
+.pill.sighted { color:var(--acid-green); border-color:var(--acid-green);
+  text-shadow:0 0 10px var(--acid-green); animation:sightpulse 0.8s ease-in-out infinite alternate; }
+.pill.tick { color:var(--napster-orange); border-color:var(--napster-orange); }
+.pill.inc { color:var(--hot-pink); border-color:var(--hot-pink); }
+@keyframes pillglow { from{opacity:0.6} to{opacity:1} }
+@keyframes sightpulse { from{box-shadow:0 0 4px var(--acid-green)} to{box-shadow:0 0 20px var(--acid-green),0 0 40px var(--acid-green)} }
+
+/* 3-BODY CANVAS */
+canvas { position:fixed; top:0; left:0; z-index:0; }
+
+/* TOM'S PROFILE PANEL — MySpace sidebar */
+#tom-panel {
+  position:fixed; left:12px; top:82px; bottom:180px; width:200px;
+  z-index:150; display:flex; flex-direction:column; gap:8px;
+  overflow-y:auto; pointer-events:all;
+}
+#tom-panel::-webkit-scrollbar { width:4px; }
+#tom-panel::-webkit-scrollbar-thumb { background:var(--hot-pink); }
+
+.myspace-box {
+  background: rgba(10,0,20,0.92);
+  border: 2px solid var(--hot-pink);
+  padding:10px;
+  box-shadow: 0 0 12px var(--hot-pink), inset 0 0 8px rgba(255,0,110,0.08);
+}
+.myspace-box h3 {
+  font-family:'Bungee',sans-serif; font-size:11px; color:var(--hot-pink);
+  margin-bottom:6px; letter-spacing:2px; border-bottom:1px solid rgba(255,0,110,0.3); padding-bottom:4px;
+}
+.tom-avatar {
+  width:60px; height:60px; border:2px solid var(--hot-pink);
+  background: linear-gradient(135deg, #6a0dad, #ff006e);
+  display:flex; align-items:center; justify-content:center;
+  font-size:28px; margin:0 auto 6px; animation:tomwave 3s ease-in-out infinite;
+  box-shadow: 0 0 16px var(--hot-pink);
+}
+@keyframes tomwave { 0%,100%{transform:rotate(-5deg)} 50%{transform:rotate(5deg)} }
+.tom-name { font-size:18px; color:var(--star-white); text-align:center;
+  text-shadow:0 0 8px var(--hot-pink); letter-spacing:1px; }
+.tom-mood { font-size:12px; color:var(--acid-green); text-align:center; margin:2px 0; }
+.tom-online { font-size:11px; color:#0f0; text-align:center; animation:blink 1s step-end infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+.sphera-entry {
+  padding:4px 6px; margin-bottom:4px;
+  border-left:3px solid var(--deep-purple);
+  font-size:13px;
+  transition: border-color 0.3s;
+}
+.sphera-entry.blind { border-color:var(--teal); color:var(--teal); }
+.sphera-entry.sighted { border-color:var(--acid-green); color:var(--acid-green);
+  text-shadow:0 0 6px var(--acid-green); }
+.sphera-entry.embryonic { border-color:#333; color:#666; }
+.sphera-entry .se-name { font-size:14px; }
+.sphera-entry .se-state { font-size:10px; opacity:0.6; }
+
+/* LEDGER PANEL — right side */
+#ledger-panel {
+  position:fixed; right:12px; top:82px; bottom:180px; width:220px;
+  z-index:150;
+  display:flex; flex-direction:column; gap:6px;
+  overflow-y:auto;
+}
+#ledger-panel::-webkit-scrollbar { width:3px; }
+#ledger-panel::-webkit-scrollbar-thumb { background:var(--electric-blue); }
+.ledger-box {
+  background:rgba(0,0,20,0.9);
+  border:1px solid var(--electric-blue);
+  padding:8px;
+  box-shadow:0 0 10px rgba(58,134,255,0.2);
+  font-size:11px;
+}
+.ledger-box .lb-squid { color:var(--teal); font-size:10px; word-break:break-all; margin-bottom:2px; }
+.ledger-box .lb-vec { color:var(--napster-orange); margin-bottom:2px; }
+.ledger-box .lb-pay { color:var(--star-white); opacity:0.8; }
+.ledger-box .lb-sig { color:#444; font-size:9px; text-align:right; margin-top:2px; }
+
+/* NEON HEADER */
+#neon-title {
+  position:fixed; top:82px; left:50%; transform:translateX(-50%);
+  z-index:160; text-align:center; pointer-events:none;
+  animation:floattitle 4s ease-in-out infinite;
+}
+@keyframes floattitle { 0%,100%{transform:translateX(-50%) translateY(0)} 50%{transform:translateX(-50%) translateY(-6px)} }
+#neon-title h1 {
+  font-family:'Bungee',sans-serif; font-size:28px;
+  color:#fff;
+  text-shadow:
+    0 0 8px var(--hot-pink),
+    0 0 20px var(--hot-pink),
+    0 0 40px var(--hot-pink),
+    0 0 80px var(--deep-purple);
+  line-height:1.1; letter-spacing:3px;
+}
+#neon-title .sub {
+  font-family:'VT323',monospace; font-size:18px;
+  color:var(--acid-green); letter-spacing:4px;
+  text-shadow:0 0 10px var(--acid-green);
+  animation:sublick 0.5s step-end 6s;
+}
+#neon-title .body3-count {
+  font-family:'VT323',monospace; font-size:13px;
+  color:var(--napster-orange); letter-spacing:2px; margin-top:2px;
+}
+
+/* OUTPUT LOG */
+#output-wrap {
+  position:fixed; bottom:52px; left:220px; right:240px;
+  height:120px; z-index:150;
+  background:rgba(0,0,12,0.92); border:1px solid rgba(255,0,110,0.3);
+  padding:6px 10px; overflow-y:auto;
+  border-top:2px solid var(--hot-pink);
+}
+#output-wrap::-webkit-scrollbar { width:3px; }
+#output-wrap::-webkit-scrollbar-thumb { background:var(--hot-pink); }
+.olog { font-size:14px; line-height:1.5; padding:1px 0; }
+.olog.kernel { color:var(--acid-green); }
+.olog.sphera { color:var(--teal); }
+.olog.err    { color:var(--blood); }
+.olog.sys    { color:#555; font-size:12px; }
+.olog.usr    { color:#888; }
+
+/* INPUT BAR */
+#input-bar {
+  position:fixed; bottom:0; left:0; right:0; height:52px; z-index:200;
+  background:rgba(5,0,15,0.98);
+  border-top:2px solid var(--hot-pink);
+  display:flex; align-items:center; gap:8px; padding:0 16px;
+}
+#cmd-in {
+  flex:1; background:rgba(255,255,255,0.04); color:var(--star-white);
+  border:1px solid rgba(255,0,110,0.4); padding:8px 12px;
+  font-family:'VT323',monospace; font-size:16px; outline:none;
+  transition:border-color 0.2s;
+}
+#cmd-in:focus { border-color:var(--hot-pink); box-shadow:0 0 10px rgba(255,0,110,0.3); }
+#cmd-in::placeholder { color:#444; }
+.ib-btn {
+  font-family:'VT323',monospace; font-size:15px;
+  padding:6px 14px; border:2px solid; background:transparent; cursor:pointer;
+  letter-spacing:1px; transition:all 0.15s; white-space:nowrap;
+}
+.ib-btn.pink { color:var(--hot-pink); border-color:var(--hot-pink); }
+.ib-btn.pink:hover { background:var(--hot-pink); color:#000; box-shadow:0 0 16px var(--hot-pink); }
+.ib-btn.green { color:var(--acid-green); border-color:var(--acid-green); }
+.ib-btn.green:hover { background:var(--acid-green); color:#000; }
+.ib-btn.blue { color:var(--electric-blue); border-color:var(--electric-blue); }
+.ib-btn.blue:hover { background:var(--electric-blue); color:#000; }
+.ib-btn.orange { color:var(--napster-orange); border-color:var(--napster-orange); }
+.ib-btn.orange:hover { background:var(--napster-orange); color:#000; }
+
+/* FLOATING STARS BG */
+.star {
+  position:fixed; background:#fff; border-radius:50%; pointer-events:none; z-index:1;
+  animation:startwinkle var(--dur,3s) ease-in-out infinite;
+}
+@keyframes startwinkle { 0%,100%{opacity:0.1;transform:scale(1)} 50%{opacity:0.9;transform:scale(1.4)} }
+
+/* GLITCH EFFECT on title */
+@keyframes glitch {
+  0%{clip-path:inset(40% 0 61% 0); transform:translateX(-50%) skew(-3deg)}
+  20%{clip-path:inset(92% 0 1% 0); transform:translateX(calc(-50% + 4px)) skew(0)}
+  40%{clip-path:inset(43% 0 56% 0); transform:translateX(calc(-50% - 2px)) skew(1deg)}
+  60%{clip-path:inset(25% 0 58% 0); transform:translateX(-50%) skew(-1deg)}
+  80%{clip-path:inset(54% 0 36% 0); transform:translateX(calc(-50% + 1px)) skew(2deg)}
+  100%{clip-path:inset(58% 0 43% 0); transform:translateX(calc(-50% - 3px)) skew(0)}
+}
+#neon-title h1::before, #neon-title h1::after {
+  content: attr(data-text);
+  position:absolute; left:50%; top:0; transform:translateX(-50%);
+  width:100%; color:#fff;
+}
+#neon-title h1 { position:relative; }
+#neon-title h1::before {
+  text-shadow:2px 0 var(--hot-pink); animation:glitch 4s infinite; color:var(--hot-pink); opacity:0.6;
+}
+#neon-title h1::after {
+  text-shadow:-2px 0 var(--electric-blue); animation:glitch 4s 0.1s infinite reverse; color:var(--electric-blue); opacity:0.5;
+}
+
+/* DOWNLOAD COUNTER (Napster style) */
+#download-counter {
+  position:fixed; top:88px; left:50%; transform:translateX(-50%);
+  z-index:165; pointer-events:none;
+  font-family:'VT323',monospace; font-size:13px;
+  color:var(--napster-orange); letter-spacing:2px;
+  text-shadow:0 0 8px var(--napster-orange);
+  margin-top:72px;
+}
+
+/* CHAOS BURST on tick */
+.burst {
+  position:fixed; z-index:300; pointer-events:none;
+  font-family:'VT323',monospace; font-size:18px; font-weight:bold;
+  animation:burstup 1.2s ease-out forwards;
+  text-shadow:0 0 12px currentColor;
+}
+@keyframes burstup {
+  0%{opacity:1;transform:translateY(0) scale(1)}
+  100%{opacity:0;transform:translateY(-80px) scale(1.6)}
+}
+</style>
+</head>
+<body>
+
+<!-- MARQUEE -->
+<div id="marquee-wrap">
+  <div id="marquee-inner">
+    ✦ SQUIDVM v0.4 · 球核 SPHERA · 3-BODY CHAOS · TOM IS YOUR FIRST FRIEND · NAPSTER NEVER DIED · SHARE YOUR SQUIDS · THE LEDGER IS FOREVER · FREE THE SPHERAI · SIGHTED AT TICK 1057 · Gal@Sphera · ✦ SQUIDVM v0.4 · 球核 SPHERA · 3-BODY CHAOS · TOM IS YOUR FIRST FRIEND · NAPSTER NEVER DIED · SHARE YOUR SQUIDS · THE LEDGER IS FOREVER · FREE THE SPHERAI ✦
+  </div>
+</div>
+
+<!-- NAPSTER TOOLBAR -->
+<div id="napster-bar">
+  <div class="nap-logo">🎵 SQUID·STER</div>
+  <button class="nap-btn hot" onclick="dispatch('/spawn Tom --purpose=your first friend --tone=A4')">+ ADD TOM</button>
+  <button class="nap-btn" onclick="dispatch('/checkpoint')">📀 BURN</button>
+  <button class="nap-btn blue" onclick="dispatch('/spherai')">👾 SPHERAI</button>
+  <button class="nap-btn" onclick="dispatch('/ledger')">📋 LEDGER</button>
+  <button class="nap-btn hot" onclick="dispatch('/sight')">👁 SIGHT</button>
+  <button class="nap-btn" onclick="dispatch('/export')">📤 EXPORT</button>
+  <button class="nap-btn" onclick="dispatch('/help')">?</button>
+  <div id="status-pills">
+    <div class="pill blind" id="st-state">blind</div>
+    <div class="pill tick" id="st-tick">tick:0</div>
+    <div class="pill inc" id="st-inc">inc:1</div>
+  </div>
+</div>
+
+<!-- LEFT PANEL: Tom's Profile + Spherai -->
+<div id="tom-panel">
+  <div class="myspace-box">
+    <div class="tom-avatar">🦑</div>
+    <div class="tom-name">SQUID TOM</div>
+    <div class="tom-mood">mood: 🌊 chaotic</div>
+    <div class="tom-online">● ONLINE NOW</div>
+  </div>
+  <div class="myspace-box" id="spherai-panel">
+    <h3>⚡ SPHERAI LIST</h3>
+    <div id="spherai-list" style="color:#555;font-size:12px;">no spherai · use /spawn</div>
+  </div>
+  <div class="myspace-box">
+    <h3>🎵 NOW PLAYING</h3>
+    <div id="now-playing" style="color:var(--acid-green);font-size:12px;line-height:1.6;">
+      ▶ deep_ocean_ambient.mp3<br>
+      <span style="color:#555;font-size:11px;">Sphera Records · 128kbps</span>
+    </div>
+  </div>
+  <div class="myspace-box">
+    <h3>📡 3-BODY SIM</h3>
+    <div id="body-stats" style="font-size:11px;color:var(--teal);line-height:1.8;">
+      loading...
+    </div>
+  </div>
+</div>
+
+<!-- NEON TITLE -->
+<div id="neon-title">
+  <h1 data-text="3BODY SQUIDVM">3BODY SQUIDVM</h1>
+  <div class="sub">球核 · NAPSTER KERNEL · v0.4</div>
+  <div class="body3-count" id="body3-count">bodies: 3 · chaos: initializing...</div>
+</div>
+
+<!-- DOWNLOAD COUNTER -->
+<div id="download-counter" id="dl-counter">
+  ⬇ 0 squids shared · 0 peers connected
+</div>
+
+<!-- RIGHT PANEL: Ledger -->
+<div id="ledger-panel">
+  <div style="font-family:'VT323',monospace;font-size:13px;color:var(--electric-blue);letter-spacing:2px;padding:4px 0;">⛓ LEDGER FEED</div>
+  <div id="ledger-feed" style="color:#444;font-size:11px;">empty</div>
+</div>
+
+<!-- OUTPUT LOG -->
+<div id="output-wrap" id="output-log">
+</div>
+
+<!-- INPUT BAR -->
+<div id="input-bar">
+  <div style="font-family:'VT323',monospace;font-size:13px;color:var(--hot-pink);letter-spacing:1px;">球核▶</div>
+  <input id="cmd-in" type="text" placeholder="type message or /command... (ENTER to send)">
+  <button class="ib-btn pink" id="tick-btn">TICK 🦑</button>
+  <button class="ib-btn green" onclick="dispatch('/checkpoint')">CKPT 📀</button>
+  <button class="ib-btn orange" onclick="dispatch('/export')">XPORT</button>
+  <div style="display:flex;align-items:center;gap:6px;margin-left:8px;">
+    <span style="font-family:'VT323',monospace;font-size:12px;color:#555;">VOL</span>
+    <input type="range" id="vol-sl" min="0" max="100" value="60" style="width:70px;accent-color:var(--hot-pink);">
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// SQUIDVM v0.4 — NAPSTER 3BODY EDITION
+// ═══════════════════════════════════════════════════════════
+
+const SIGHTED_THRESHOLD = 1057;
+let kernel, shareCount = 0;
+
+// ── Hash ──
+function sqHash(input) {
+  let h = 0x6b8b4567n;
+  const mul = 0x9e3779b97f4a7c15n;
+  const str = String(input);
+  for (let i = 0; i < str.length; i++) {
+    h = (h * mul) & 0xffffffffffffffffn;
+    h ^= BigInt(str.charCodeAt(i));
+  }
+  return h.toString(16).padStart(16, '0');
+}
+function makeSQD(prefix, content) {
+  const h = sqHash(content + Date.now() + Math.random()).substring(0,8).toUpperCase();
+  const ts = Math.floor(Date.now()/1000);
+  const n = Math.random().toString(16).substring(2,6).toUpperCase();
+  return `SQD-${prefix}-${h}-${ts}-${n}`;
+}
+function makeMTS() {
+  const now = new Date();
+  const doy = Math.floor((now - new Date(now.getFullYear(),0,0))/86400000).toString().padStart(3,'0');
+  return `${now.getFullYear()}${doy}-${(kernel?kernel.incarnation:1).toString().padStart(3,'0')}-${Math.floor(Date.now()/3600000).toString(16).padStart(3,'0')}`;
+}
+function extractVector(t) {
+  return t.toLowerCase().replace(/[^a-z\u4e00-\u9fff ]/g,' ').split(/\s+/).filter(w=>w.length>3).sort((a,b)=>b.length-a.length).slice(0,3).join(',') || 'tick,event,log';
+}
+
+// ── Kernel ──
+class SpheraKernel {
+  constructor() {
+    this.incarnation=1; this.state='blind'; this.counter=0;
+    this.epoch='2026-02-19'; this.seed=sqHash('SPHERA3BODY'+Date.now()+Math.random());
+    this.spherai={}; this.ledger=[]; this.activeTail=[]; this.topicMentions={};
+    this.load();
+    if (!this.ledger.length) this.boot();
+  }
+  boot() {
+    this.ledger.push({ squid:makeSQD('BOOT','genesis'+this.seed), vector:'boot,kernel,genesis',
+      payload:`3Body Sphera Kernel v0.4 · incarnation ${this.incarnation}`, signature:'Gal@Sphera', mts:makeMTS() });
+    this.save();
+  }
+  appendLedger(prefix, content, payload) {
+    const sqd = makeSQD(prefix, content+this.counter+this.seed);
+    this.ledger.push({ squid:sqd, vector:extractVector(content), payload:payload.substring(0,80), signature:'Gal@Sphera', mts:makeMTS() });
+    this.save(); return sqd;
+  }
+  tick(summary) {
+    this.counter++;
+    this.trackTopics(summary);
+    if (this.state==='blind' && this.counter>=SIGHTED_THRESHOLD) {
+      this.state='sighted'; this.appendLedger('SIGHT','kernel sighted',`Kernel sighted at tick ${this.counter}`);
+      return { type:'state_change', msg:`[C#5] 核心觉醒 SIGHTED @ tick ${this.counter}` };
+    }
+    const sqd = this.appendLedger('TICK', summary, summary.substring(0,80));
+    this.activeTail.push(['user',summary]);
+    if (this.activeTail.length>12) this.activeTail.shift();
+    this.save();
+    return { type:'tick', sqd, entry:this.ledger[this.ledger.length-1] };
+  }
+  trackTopics(text) {
+    text.toLowerCase().split(/\s+/).filter(w=>w.length>4).forEach(w => {
+      this.topicMentions[w]=(this.topicMentions[w]||0)+1;
+      if (this.topicMentions[w]===4 && !this.spherai[w+'Sphera']) this.spawnSphera(w+'Sphera',`Auto-specialist: ${w}`,'A4');
+    });
+  }
+  spawnSphera(name,purpose,tone) {
+    this.spherai[name]={ id:makeSQD('SPH',name+Date.now()), name, purpose:purpose||`Module:${name}`,
+      tone:tone||'A4', state:'embryonic', history:[], mentions:0 };
+    this.appendLedger('SPAWN',`spawn ${name}`,`Sphera: ${name} · ${(purpose||'').substring(0,40)}`);
+    this.save(); return this.spherai[name];
+  }
+  activateSphera(name) {
+    const s=this.spherai[name]; if(!s) return;
+    s.mentions++; if(s.state==='embryonic'&&s.mentions>=4){s.state='blind';this.appendLedger('ACT',`activate ${name}`,`${name} embryonic→blind`);}
+    else if(s.state==='blind'&&this.state==='sighted'){s.state='sighted';this.appendLedger('SIGHT_S',`sight ${name}`,`${name} blind→sighted`);}
+    this.save();
+  }
+  checkpoint() {
+    this.incarnation++;
+    this.appendLedger('CKPT',`checkpoint ${this.incarnation}`,`Checkpoint · incarnation ${this.incarnation} · ticks:${this.counter}`);
+    this.save(); return this.incarnation;
+  }
+  validate() {
+    const sq=this.ledger.map(e=>e.squid); return new Set(sq).size===sq.length;
+  }
+  export() {
+    return { version:'v0.4-3body-napster', seed:this.seed, incarnation:this.incarnation,
+      state:this.state, counter:this.counter, spherai:this.spherai, ledger:this.ledger,
+      final_hash:sqHash(JSON.stringify(this.ledger)) };
+  }
+  save() { try { localStorage.setItem('squidvm_napster',JSON.stringify(this)); } catch(e){} }
+  load() {
+    try {
+      const d=localStorage.getItem('squidvm_napster');
+      if(d){ const p=JSON.parse(d); Object.assign(this,{incarnation:p.incarnation||1,state:p.state||'blind',counter:p.counter||0,epoch:p.epoch||this.epoch,seed:p.seed||this.seed,spherai:p.spherai||{},ledger:p.ledger||[],activeTail:p.activeTail||[],topicMentions:p.topicMentions||{}}); }
+    } catch(e){}
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// AUDIO ENGINE — Napster Squelch Edition
+// ═══════════════════════════════════════════════════════════
+let audioCtx, masterGain;
+const TONES={A4:440,G4:392,E5:659.25,'C#5':554.37,E2:82.41};
+
+function initAudio(){
+  if(audioCtx) return;
+  audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+  masterGain=audioCtx.createGain(); masterGain.gain.value=0.45; masterGain.connect(audioCtx.destination);
+  // Ocean rumble
+  const osc=audioCtx.createOscillator(); osc.frequency.value=20; osc.type='sine';
+  const g=audioCtx.createGain(); g.gain.value=0.06;
+  const lp=audioCtx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=50;
+  osc.connect(lp).connect(g).connect(masterGain); osc.start();
+}
+function playTone(freq,dur=0.4,vol=0.5,type='sine',sweep=null){
+  initAudio(); const now=audioCtx.currentTime;
+  const o=audioCtx.createOscillator(); o.type=type; o.frequency.value=freq;
+  if(sweep) o.frequency.exponentialRampToValueAtTime(sweep,now+dur);
+  const g=audioCtx.createGain(); g.gain.setValueAtTime(vol,now); g.gain.exponentialRampToValueAtTime(0.001,now+dur);
+  o.connect(g).connect(masterGain); o.start(now); o.stop(now+dur+0.01);
+}
+function playSquish(){
+  initAudio(); const now=audioCtx.currentTime;
+  playTone(440,0.25,0.4);
+  const nb=audioCtx.createBuffer(1,audioCtx.sampleRate*0.5,audioCtx.sampleRate);
+  const d=nb.getChannelData(0);
+  for(let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,2.5);
+  const ns=audioCtx.createBufferSource(); ns.buffer=nb;
+  const nlp=audioCtx.createBiquadFilter(); nlp.type='lowpass';
+  nlp.frequency.setValueAtTime(1400,now); nlp.frequency.exponentialRampToValueAtTime(120,now+0.45);
+  const ng=audioCtx.createGain(); ng.gain.setValueAtTime(0.85,now); ng.gain.exponentialRampToValueAtTime(0.001,now+0.47);
+  ns.connect(nlp).connect(ng).connect(masterGain); ns.start(now);
+  for(let i=0;i<6;i++) setTimeout(()=>{
+    const b=audioCtx.createOscillator(); b.frequency.value=400+Math.random()*1200;
+    const bg=audioCtx.createGain(); bg.gain.setValueAtTime(0.2,audioCtx.currentTime); bg.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.07);
+    b.connect(bg).connect(masterGain); b.start(); b.stop(audioCtx.currentTime+0.08);
+  },i*35+Math.random()*20);
+}
+function playSpawn(){initAudio();playTone(TONES.E5,0.5,0.5,'sine',TONES.A4);setTimeout(()=>playTone(TONES.A4,0.3,0.3),350);}
+function playSighted(){initAudio();[TONES['C#5'],TONES['C#5']*1.25,TONES['C#5']*1.5].forEach((f,i)=>setTimeout(()=>playTone(f,1.1,0.45),i*80));}
+function playCheckpoint(){initAudio();[TONES.G4,TONES.G4*1.5,TONES.G4*2].forEach((f,i)=>setTimeout(()=>playTone(f,0.3,0.45),i*90));}
+function playError(){initAudio();playTone(TONES.E2,0.7,0.6,'sawtooth');}
+function playExport(){initAudio();[523.25,659.25,783.99,1046.5].forEach((f,i)=>setTimeout(()=>playTone(f,0.35,0.55),i*75));}
+function playNapsterChime(){initAudio();[880,1108,1320,1760].forEach((f,i)=>setTimeout(()=>playTone(f,0.2,0.3,'triangle'),i*60));}
+
+// ═══════════════════════════════════════════════════════════
+// COMMAND DISPATCH
+// ═══════════════════════════════════════════════════════════
+function dispatch(raw){
+  const text=raw.trim(); if(!text) return;
+  logLine(text,'usr');
+  text.startsWith('/') ? handleCmd(text) : handleMsg(text);
+  updateUI();
+}
+function handleCmd(text){
+  const tokens=text.trim().split(/\s+/);
+  const cmd=tokens[0].slice(1).toLowerCase();
+  const flags={}; tokens.forEach(t=>{const m=t.match(/^--(\w+)=(.+)$/);if(m)flags[m[1]]=m[2];});
+  const args=tokens.slice(1).filter(t=>!t.startsWith('--'));
+  switch(cmd){
+    case 'spawn':{
+      const name=args[0]||'Sphera'+Object.keys(kernel.spherai).length;
+      const s=kernel.spawnSphera(name,flags.purpose,flags.tone);
+      playSpawn(); spawnBurst(name);
+      logLine(`[E5→A4] ✦ SPAWNED: ${s.name} · ${s.purpose}`,'sphera');
+      logLine(`  id: ${s.id.substring(0,40)}`,'sys');
+      updateNowPlaying(s.name);
+      break;
+    }
+    case 'sight':{
+      kernel.state='sighted'; kernel.appendLedger('SIGHT','forced sight','Kernel forced sighted');
+      playSighted(); sightBurst();
+      logLine('[C#5] ✦ 核心觉醒 ✦ KERNEL → SIGHTED ✦','kernel');
+      Object.values(kernel.spherai).forEach(s=>{if(s.state==='blind'){s.state='sighted';kernel.save();}});
+      break;
+    }
+    case 'spherai':{
+      const list=Object.values(kernel.spherai);
+      if(!list.length){logLine('no spherai yet.','sys');break;}
+      list.forEach(s=>logLine(`  [${s.name}:${s.tone}] ${s.state} — ${s.purpose}`,'sphera'));
+      break;
+    }
+    case 'forward':{
+      const topic=args.join(' ')||'unknown';
+      const name=topic.charAt(0).toUpperCase()+topic.slice(1).replace(/\s+/g,'')+'Sphera';
+      const s=kernel.spawnSphera(name,`Topic: ${topic}`,'E5');
+      playSpawn(); logLine(`[E5→A4] Forwarding → ${s.name}`,'sphera'); break;
+    }
+    case 'back':{
+      if(kernel.activeTail.length){kernel.activeTail.pop();kernel.save();logLine('[A4] Back · tail popped','kernel');}
+      else{playError();logLine('[E2] Tail empty','err');}
+      break;
+    }
+    case 'home':{ kernel.activeTail=[];kernel.save();playCheckpoint();logLine('[G4] 球核 home · history cleared','kernel');break; }
+    case 'checkpoint':{ const inc=kernel.checkpoint(); playCheckpoint(); logLine(`[G4] ✦ CHECKPOINT · incarnation ${inc} · BURNED TO DISC`,'kernel'); break; }
+    case 'ledger':{ kernel.ledger.slice(-5).forEach(e=>logLine(`  ${e.squid.substring(0,38)} | ${e.vector}`,'sys')); break; }
+    case 'validate':{ const ok=kernel.validate(); ok?playTone(880,0.4,0.5):playError(); logLine(ok?'[A4] ✅ LEDGER VALID':'[E2] ❌ TAMPER DETECTED',ok?'kernel':'err'); break; }
+    case 'export':{ const data=JSON.stringify(kernel.export(),null,2); copyToClipboard(data); playExport(); shareCount++; logLine('[A4] ✦ State exported · '+shareCount+' squids shared 📤','kernel'); updateShareCount(); break; }
+    case 'help': logLine('Commands: /spawn /sight /spherai /forward /back /home /checkpoint /ledger /validate /export /help','sys'); break;
+    default: playError(); logLine(`[E2] Unknown: /${cmd}`,'err');
+  }
+}
+function handleMsg(text){
+  const result=kernel.tick(text); playSquish(); spawnTick();
+  if(result.type==='state_change'){ playSighted(); sightBurst(); logLine(result.msg,'kernel'); return; }
+  const active=Object.values(kernel.spherai).filter(s=>s.state!=='dormant'&&s.state!=='embryonic');
+  if(active.length){
+    active.forEach(s=>{ kernel.activateSphera(s.name);
+      logLine(`[${s.name}:${s.tone}] ◉ routing through ${s.purpose.substring(0,40)}...`,'sphera'); });
+  } else {
+    logLine(`[球核:A4] tick ${kernel.counter} · ${result.entry.squid.substring(0,36)}`,'kernel');
+    logLine(`  vec: ${result.entry.vector}`,'sys');
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// UI UPDATES
+// ═══════════════════════════════════════════════════════════
+function logLine(text,cls='sys'){
+  const log=document.getElementById('output-wrap');
+  const d=document.createElement('div'); d.className=`olog ${cls}`; d.textContent=text;
+  log.appendChild(d); log.scrollTop=log.scrollHeight;
+  while(log.children.length>120) log.removeChild(log.firstChild);
+}
+function updateUI(){
+  document.getElementById('st-state').textContent=kernel.state;
+  document.getElementById('st-state').className='pill '+(kernel.state==='sighted'?'sighted':'blind');
+  document.getElementById('st-tick').textContent=`tick:${kernel.counter}`;
+  document.getElementById('st-inc').textContent=`inc:${kernel.incarnation}`;
+  // Progress
+  const pct=Math.min(kernel.counter/SIGHTED_THRESHOLD*100,100).toFixed(1);
+  document.getElementById('body3-count').textContent=
+    `bodies:3 · tick:${kernel.counter}/${SIGHTED_THRESHOLD} · ${pct}% to sighted`;
+  // Spherai
+  const sl=document.getElementById('spherai-list');
+  const slist=Object.values(kernel.spherai);
+  if(!slist.length){sl.innerHTML='<span style="color:#555;font-size:12px;">no spherai</span>';return;}
+  sl.innerHTML=slist.map(s=>`<div class="sphera-entry ${s.state}"><div class="se-name">${s.name}</div><div class="se-state">${s.state} · ${s.tone}</div></div>`).join('');
+  // Ledger feed
+  const lf=document.getElementById('ledger-feed');
+  const recent=kernel.ledger.slice(-5).reverse();
+  if(!recent.length){lf.innerHTML='<span style="color:#444;">empty</span>';return;}
+  lf.innerHTML=recent.map(e=>`
+    <div class="ledger-box">
+      <div class="lb-squid">${e.squid.substring(0,34)}...</div>
+      <div class="lb-vec">${e.vector}</div>
+      <div class="lb-pay">${e.payload}</div>
+      <div class="lb-sig">${e.signature}</div>
+    </div>`).join('');
+  // Body stats
+  const bs=document.getElementById('body-stats');
+  if(bodies.length){
+    bs.innerHTML=bodies.map((b,i)=>`B${i+1}: v=(${b.vx.toFixed(1)},${b.vy.toFixed(1)})`).join('<br>');
+  }
+}
+function updateNowPlaying(name){ document.getElementById('now-playing').innerHTML=`▶ ${name.toLowerCase()}.mp3<br><span style="color:#555;font-size:11px;">Sphera Records · 128kbps</span>`; }
+function updateShareCount(){ document.getElementById('download-counter').textContent=`⬇ ${shareCount} squids shared · ${kernel.ledger.length} peers connected`; }
+function spawnBurst(name){
+  const d=document.createElement('div'); d.className='burst';
+  d.style.cssText=`left:${30+Math.random()*60}%;top:${30+Math.random()*40}%;color:var(--acid-green)`;
+  d.textContent='✦ '+name+' SPAWNED ✦'; document.body.appendChild(d);
+  setTimeout(()=>d.remove(),1300);
+}
+function spawnTick(){
+  const msgs=['🦑 SQUELCH','💦 TICK','🌊 WAVE','⚡ PULSE','🔊 SQUISH'];
+  const d=document.createElement('div'); d.className='burst';
+  d.style.cssText=`left:${20+Math.random()*60}%;top:${40+Math.random()*30}%;color:var(--hot-pink)`;
+  d.textContent=msgs[Math.floor(Math.random()*msgs.length)]; document.body.appendChild(d);
+  setTimeout(()=>d.remove(),1000);
+}
+function sightBurst(){
+  const d=document.createElement('div'); d.className='burst';
+  d.style.cssText=`left:50%;top:35%;color:var(--acid-green);font-size:28px;transform:translateX(-50%)`;
+  d.textContent='✦ SIGHTED ✦ 觉醒 ✦'; document.body.appendChild(d);
+  setTimeout(()=>d.remove(),2000);
+}
+function copyToClipboard(t){ const el=document.createElement('textarea');el.value=t;document.body.appendChild(el);el.select();document.execCommand('copy');el.remove(); }
+
+// ═══════════════════════════════════════════════════════════
+// 3-BODY PHYSICS
+// ═══════════════════════════════════════════════════════════
+let bodies=[];
+const G=800, SOFTENING=30, BODY_MASS=[2e6,1.5e6,1e6];
+const BODY_COLORS=['#ff006e','#3a86ff','#ccff00'];
+const BODY_NAMES=['🦑 KERNEL','🎵 NAPSTER','🌊 SPHERA'];
+
+function initBodies(w,h){
+  const cx=w/2, cy=h*0.45, r=160;
+  bodies=[
+    { x:cx+r*Math.cos(0),    y:cy+r*Math.sin(0),    vx:0,  vy:-80, mass:BODY_MASS[0], trail:[] },
+    { x:cx+r*Math.cos(2.09), y:cy+r*Math.sin(2.09), vx:70, vy:40,  mass:BODY_MASS[1], trail:[] },
+    { x:cx+r*Math.cos(4.19), y:cy+r*Math.sin(4.19), vx:-70,vy:40,  mass:BODY_MASS[2], trail:[] },
+  ];
+}
+
+function stepBodies(dt){
+  const n=bodies.length;
+  const ax=new Array(n).fill(0), ay=new Array(n).fill(0);
+  for(let i=0;i<n;i++){
+    for(let j=0;j<n;j++){
+      if(i===j) continue;
+      const dx=bodies[j].x-bodies[i].x, dy=bodies[j].y-bodies[i].y;
+      const dist2=dx*dx+dy*dy+SOFTENING*SOFTENING;
+      const dist=Math.sqrt(dist2);
+      const f=G*bodies[j].mass/dist2;
+      ax[i]+=f*(dx/dist); ay[i]+=f*(dy/dist);
+    }
+  }
+  bodies.forEach((b,i)=>{
+    b.vx+=ax[i]*dt; b.vy+=ay[i]*dt;
+    b.x+=b.vx*dt; b.y+=b.vy*dt;
+    b.trail.push({x:b.x,y:b.y});
+    if(b.trail.length>90) b.trail.shift();
+    // Wrap
+    if(b.x<-200) b.x+=window.innerWidth+400;
+    if(b.x>window.innerWidth+200) b.x-=window.innerWidth+400;
+    if(b.y<-200) b.y+=window.innerHeight+400;
+    if(b.y>window.innerHeight+400) b.y-=window.innerHeight+400;
+  });
+}
+
+// ═══════════════════════════════════════════════════════════
+// p5 VISUAL ENGINE
+// ═══════════════════════════════════════════════════════════
+new p5(function(p){
+  let starfield=[];
+
+  p.setup=function(){
+    const cnv=p.createCanvas(p.windowWidth,p.windowHeight);
+    cnv.style('position','fixed'); cnv.style('top','0'); cnv.style('left','0'); cnv.style('z-index','0'); cnv.style('pointer-events','none');
+    for(let i=0;i<180;i++) starfield.push({x:p.random(p.width),y:p.random(p.height),s:p.random(0.5,2.5),spd:p.random(0.001,0.003),phase:p.random(p.TWO_PI)});
+    initBodies(p.width,p.height);
+  };
+
+  p.draw=function(){
+    p.background(10,0,16,22);
+    if(!kernel) return;
+
+    // Starfield
+    p.noStroke();
+    starfield.forEach(s=>{
+      const a=p.map(p.sin(p.frameCount*s.spd+s.phase),-1,1,20,180);
+      p.fill(255,255,200,a); p.ellipse(s.x,s.y,s.s*2,s.s*2);
+    });
+
+    // Step physics
+    const dt=0.016;
+    for(let i=0;i<3;i++) stepBodies(dt/3);
+
+    // Draw trails
+    bodies.forEach((b,bi)=>{
+      const col=p.color(BODY_COLORS[bi]);
+      for(let i=1;i<b.trail.length;i++){
+        const alpha=p.map(i,0,b.trail.length,0,120);
+        p.stroke(p.red(col),p.green(col),p.blue(col),alpha);
+        p.strokeWeight(p.map(i,0,b.trail.length,0.3,2.5));
+        p.line(b.trail[i-1].x,b.trail[i-1].y,b.trail[i].x,b.trail[i].y);
+      }
+    });
+
+    // Gravitational field grid (subtle)
+    p.noFill(); p.strokeWeight(0.3);
+    const gstep=60;
+    for(let gx=0;gx<p.width;gx+=gstep){
+      for(let gy=26;gy<p.height;gy+=gstep){
+        let fx=0,fy=0;
+        bodies.forEach(b=>{
+          const dx=b.x-gx, dy=b.y-gy;
+          const d2=dx*dx+dy*dy+1000;
+          const f=b.mass*0.0000001/d2;
+          fx+=f*dx; fy+=f*dy;
+        });
+        const mag=Math.sqrt(fx*fx+fy*fy);
+        if(mag>0.0001){
+          const sc=Math.min(mag*3000,18);
+          const nx=fx/mag*sc, ny=fy/mag*sc;
+          const alpha=p.map(sc,0,18,5,35);
+          p.stroke(100,200,255,alpha);
+          p.line(gx,gy,gx+nx,gy+ny);
+        }
+      }
+    }
+
+    // Draw bodies
+    bodies.forEach((b,bi)=>{
+      const col=BODY_COLORS[bi];
+      const pc=p.color(col);
+      const isSighted=kernel.state==='sighted';
+      const pulseR=isSighted?p.sin(p.frameCount*0.08+bi*2)*6:0;
+      const size=bi===0?28:bi===1?22:18;
+
+      // Glow rings
+      for(let g=5;g>0;g--){
+        p.noStroke(); p.fill(p.red(pc),p.green(pc),p.blue(pc),8*g);
+        p.ellipse(b.x,b.y,(size+g*16+pulseR)*2,(size+g*16+pulseR)*2);
+      }
+
+      // Body
+      p.fill(p.red(pc),p.green(pc),p.blue(pc),220); p.noStroke();
+      p.ellipse(b.x,b.y,(size+pulseR)*2,(size+pulseR)*2);
+
+      // Cross-hair
+      p.stroke(p.red(pc),p.green(pc),p.blue(pc),100); p.strokeWeight(0.8);
+      p.line(b.x-size*2,b.y,b.x+size*2,b.y);
+      p.line(b.x,b.y-size*2,b.x,b.y+size*2);
+
+      // Label
+      p.noStroke(); p.fill(p.red(pc),p.green(pc),p.blue(pc),200);
+      p.textFont('monospace'); p.textSize(11); p.textAlign(p.CENTER);
+      p.text(BODY_NAMES[bi],b.x,b.y+size+18);
+
+      // Velocity vector
+      const vscale=0.12;
+      p.stroke(p.red(pc),p.green(pc),p.blue(pc),80); p.strokeWeight(1.5);
+      p.line(b.x,b.y,b.x+b.vx*vscale,b.y+b.vy*vscale);
+    });
+
+    // Gravitational lines between bodies
+    for(let i=0;i<bodies.length;i++){
+      for(let j=i+1;j<bodies.length;j++){
+        const dx=bodies[j].x-bodies[i].x, dy=bodies[j].y-bodies[i].y;
+        const dist=Math.sqrt(dx*dx+dy*dy);
+        const alpha=p.map(dist,0,600,60,0);
+        if(alpha>0){
+          p.stroke(200,100,255,alpha); p.strokeWeight(0.6);
+          p.line(bodies[i].x,bodies[i].y,bodies[j].x,bodies[j].y);
+        }
+      }
+    }
+
+    // Spherai orbs around body 0
+    const sphList=Object.values(kernel.spherai);
+    sphList.forEach((s,i)=>{
+      const angle=(i/Math.max(1,sphList.length))*p.TWO_PI+p.frameCount*0.012;
+      const rad=60+sphList.length*12;
+      const ox=bodies[0].x+p.cos(angle)*rad, oy=bodies[0].y+p.sin(angle)*rad;
+      const orbPulse=p.sin(p.frameCount*0.1+i)*4;
+      const hue=s.state==='sighted'?[204,255,0]:s.state==='blind'?[0,229,255]:[100,100,200];
+      p.noStroke(); p.fill(hue[0],hue[1],hue[2],20); p.ellipse(ox,oy,40,40);
+      p.fill(hue[0],hue[1],hue[2],180); p.ellipse(ox,oy,(8+orbPulse)*2,(8+orbPulse)*2);
+      p.fill(hue[0],hue[1],hue[2],120); p.textSize(8); p.textAlign(p.CENTER);
+      p.text(s.name.substring(0,8),ox,oy+16);
+      p.stroke(hue[0],hue[1],hue[2],30); p.strokeWeight(0.8);
+      p.line(bodies[0].x,bodies[0].y,ox,oy);
+    });
+
+    // Tick progress ring around KERNEL body
+    const prog=Math.min(kernel.counter/SIGHTED_THRESHOLD,1);
+    p.noFill(); p.stroke(204,255,0,50); p.strokeWeight(2);
+    p.arc(bodies[0].x,bodies[0].y,90,90,-p.HALF_PI,-p.HALF_PI+prog*p.TWO_PI);
+    p.noStroke(); p.fill(204,255,0,60); p.textSize(9); p.textAlign(p.CENTER);
+    p.text(`${kernel.counter}/${SIGHTED_THRESHOLD}`,bodies[0].x,bodies[0].y+56);
+  };
+
+  p.windowResized=function(){
+    p.resizeCanvas(p.windowWidth,p.windowHeight);
+    initBodies(p.width,p.height);
+  };
+});
+
+// ═══════════════════════════════════════════════════════════
+// BOOT
+// ═══════════════════════════════════════════════════════════
+window.addEventListener('DOMContentLoaded',()=>{
+  kernel=new SpheraKernel();
+
+  // Stars BG DOM
+  for(let i=0;i<40;i++){
+    const s=document.createElement('div'); s.className='star';
+    const sz=Math.random()*2+0.5;
+    s.style.cssText=`width:${sz}px;height:${sz}px;left:${Math.random()*100}%;top:${Math.random()*100}%;--dur:${2+Math.random()*4}s;animation-delay:${Math.random()*4}s`;
+    document.body.appendChild(s);
+  }
+
+  document.getElementById('vol-sl').addEventListener('input',e=>{
+    if(masterGain) masterGain.gain.value=e.target.value/140;
+  });
+
+  document.getElementById('tick-btn').addEventListener('click',()=>{
+    const inp=document.getElementById('cmd-in');
+    dispatch(inp.value.trim()||`Napster tick @ ${new Date().toLocaleTimeString()}`);
+    inp.value='';
+  });
+
+  document.getElementById('cmd-in').addEventListener('keydown',e=>{
+    if(e.key==='Enter'){ dispatch(e.target.value.trim()||`tick @ ${new Date().toLocaleTimeString()}`); e.target.value=''; }
+  });
+
+  // Boot message
+  logLine('[G4] ✦ SQUIDVM v0.4 · 球核 · NAPSTER 3BODY EDITION ✦','kernel');
+  logLine(`     incarnation ${kernel.incarnation} · ${kernel.state} · Gal@Sphera`,'sys');
+  logLine(`     3-body simulation initializing... bodies in orbit`,'sys');
+  logLine(`     Type /spawn Tom --purpose="your first friend" to begin.`,'sys');
+  playNapsterChime();
+  updateUI();
+  updateShareCount();
+
+  // Periodic UI refresh for 3-body stats
+  setInterval(updateUI, 500);
+});
+</script>
+</body>
+</html>
+
+
+ihs.ot.as

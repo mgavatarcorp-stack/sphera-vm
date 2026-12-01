@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Sphera Constellation · v0.9x Viewer</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background: #0b0e14;
+            color: #c0caf5;
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+        header {
+            padding: 0.75rem 1.5rem;
+            background: #1a1e2a;
+            border-bottom: 1px solid #2a2f3c;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .title {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+        .title h1 {
+            font-size: 1.5rem;
+            font-weight: 400;
+            color: #bb9af7;
+        }
+        .title span {
+            color: #2ac3de;
+            font-size: 0.9rem;
+            background: #252a37;
+            padding: 0.2rem 0.8rem;
+            border-radius: 20px;
+        }
+        .stats {
+            display: flex;
+            gap: 2rem;
+            font-size: 0.9rem;
+        }
+        .stat {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+        }
+        .stat-label {
+            color: #565f7a;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+        }
+        .stat-value {
+            color: #e0af68;
+            font-weight: 500;
+        }
+        main {
+            flex: 1;
+            display: flex;
+            min-height: 0;
+        }
+        #canvas-container {
+            flex: 3;
+            background: #0f111a;
+            position: relative;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            background: #0b0e14;
+        }
+        #sidebar {
+            flex: 1;
+            background: #151a24;
+            border-left: 1px solid #2a2f3c;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            min-width: 300px;
+        }
+        #sidebar-header {
+            padding: 1rem;
+            border-bottom: 1px solid #2a2f3c;
+            font-weight: 500;
+            color: #bb9af7;
+            display: flex;
+            justify-content: space-between;
+        }
+        #sidebar-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1rem;
+            font-size: 0.85rem;
+            line-height: 1.5;
+        }
+        #legend {
+            margin-bottom: 1.5rem;
+            background: #1e232f;
+            padding: 0.8rem;
+            border-radius: 8px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin: 0.3rem 0;
+        }
+        .node-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+        .spherai-badge {
+            background: #3d3759;
+            color: #d4bfff;
+            padding: 0.2rem 0.6rem;
+            border-radius: 12px;
+            font-size: 0.75rem;
+        }
+        #node-details, #spherai-details {
+            background: #1e232f;
+            padding: 0.8rem;
+            border-radius: 8px;
+            margin-top: 1rem;
+        }
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            margin: 0.3rem 0;
+            border-bottom: 1px dashed #2f3545;
+            padding-bottom: 0.3rem;
+        }
+        .footer {
+            padding: 1rem;
+            border-top: 1px solid #2a2f3c;
+            font-size: 0.75rem;
+            color: #565f7a;
+            text-align: center;
+        }
+        button {
+            background: #2f3d5a;
+            border: none;
+            color: white;
+            padding: 0.4rem 1rem;
+            border-radius: 20px;
+            font-family: inherit;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: all 0.1s;
+        }
+        button:hover {
+            background: #3e5075;
+        }
+        #controls {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 1rem;
+            flex-wrap: wrap;
+        }
+        .gravity-bar {
+            display: inline-block;
+            width: 60px;
+            height: 6px;
+            background: #2f3545;
+            border-radius: 3px;
+            margin-left: 0.5rem;
+        }
+        .gravity-fill {
+            height: 100%;
+            background: #e0af68;
+            border-radius: 3px;
+        }
+        #drop-zone {
+            border: 2px dashed #3d5075;
+            border-radius: 8px;
+            padding: 1rem;
+            text-align: center;
+            margin-bottom: 1rem;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        #drop-zone.dragover {
+            background: #1e2a3a;
+            border-color: #bb9af7;
+        }
+        #file-info {
+            font-size: 0.8rem;
+            color: #9ece6a;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="title">
+            <h1>✦ Sphera Constellation v0.9x</h1>
+            <span>Atomic Kernel Viewer</span>
+        </div>
+        <div class="stats">
+            <div class="stat">
+                <span class="stat-label">SQUIDs</span>
+                <span class="stat-value" id="stat-squids">54</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">Spheras</span>
+                <span class="stat-value" id="stat-spheras">0</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">Spherai</span>
+                <span class="stat-value" id="stat-spherai">0</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">G·Field</span>
+                <span class="stat-value" id="stat-gravity">—</span>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <div id="canvas-container">
+            <canvas id="constellation"></canvas>
+        </div>
+        <div id="sidebar">
+            <div id="sidebar-header">
+                <span>✦ NODE INSPECTOR</span>
+                <span id="close-details" style="cursor:pointer;">✕</span>
+            </div>
+            <div id="sidebar-content">
+                <div id="drop-zone" ondragover="event.preventDefault(); this.classList.add('dragover');" 
+                     ondragleave="this.classList.remove('dragover');" 
+                     ondrop="handleFileDrop(event)">
+                    <span>📂 Drop checkpoint.json here</span>
+                    <div id="file-info"></div>
+                </div>
+                <div id="legend">
+                    <div class="legend-item"><span class="node-dot" style="background:#6c91b0;"></span> ·  &lt;1.05</div>
+                    <div class="legend-item"><span class="node-dot" style="background:#84b0d0;"></span> ∘  &lt;1.2</div>
+                    <div class="legend-item"><span class="node-dot" style="background:#9fc5e8;"></span> ○  &lt;1.5</div>
+                    <div class="legend-item"><span class="node-dot" style="background:#f9cb9c;"></span> ◎  &lt;2.0</div>
+                    <div class="legend-item"><span class="node-dot" style="background:#f6b26b;"></span> ●  &lt;3.0</div>
+                    <div class="legend-item"><span class="node-dot" style="background:#e69138;"></span> ★  &lt;4.0</div>
+                    <div class="legend-item"><span class="node-dot" style="background:#bf9000;"></span> ✦  &lt;5.0</div>
+                    <div class="legend-item"><span class="node-dot" style="background:#b45f06;"></span> ✸  ≥5.0</div>
+                </div>
+                <div id="node-details">
+                    <div style="text-align:center; color:#565f7a;">Hover over a hanzi node</div>
+                </div>
+                <div id="spherai-details" style="display:none;">
+                    <div style="color:#bb9af7; margin-bottom:0.5rem;">✦ Spherai</div>
+                    <div id="spherai-content"></div>
+                </div>
+                <div id="controls">
+                    <button id="reset-view">⟲ Reset View</button>
+                    <button id="toggle-labels">☷ Toggle Labels</button>
+                </div>
+                <div style="margin-top:1rem; font-size:0.75rem; color:#565f7a;">
+                    <span id="state-signature"></span>
+                </div>
+            </div>
+            <div class="footer">
+                ⚛️ The seed IS a Sphera. You notice one has formed.
+            </div>
+        </div>
+    </main>
+
+    <script>
+        (function() {
+            // ---------- Canvas setup ----------
+            const canvas = document.getElementById('constellation');
+            const ctx = canvas.getContext('2d');
+            let width, height;
+            let showLabels = true;
+            let hoveredNode = null;  // will store node object
+
+            // Data structures (populated from checkpoint)
+            let nodes = [];           // { char, gravity, meaning, pinyin, hash? }
+            let links = [];           // { source, target, strength }
+            let spherai = null;
+            let spheras = [];
+            let gravityMap = {};
+            let corpus = {};
+            let ss = '', sc = 0;
+
+            // Mapping from gravity to size and color (same as your glyph logic)
+            function getNodeSize(g) {
+                if (g < 1.2) return 12;
+                if (g < 1.5) return 16;
+                if (g < 2.0) return 20;
+                if (g < 3.0) return 26;
+                if (g < 4.0) return 32;
+                if (g < 5.0) return 38;
+                return 44;
+            }
+            function getNodeColor(g) {
+                if (g < 1.2) return '#6c91b0';
+                if (g < 1.5) return '#84b0d0';
+                if (g < 2.0) return '#9fc5e8';
+                if (g < 3.0) return '#f9cb9c';
+                if (g < 4.0) return '#f6b26b';
+                if (g < 5.0) return '#e69138';
+                return '#b45f06';
+            }
+            function glyph(g) {
+                if (g < 1.05) return '·';
+                if (g < 1.2) return '∘';
+                if (g < 1.5) return '○';
+                if (g < 2.0) return '◎';
+                if (g < 3.0) return '●';
+                if (g < 4.0) return '★';
+                if (g < 5.0) return '✦';
+                return '✸';
+            }
+
+            // Force simulation
+            let positions = [];
+            let velocities = [];
+
+            function initPositions() {
+                positions = nodes.map(() => ({
+                    x: (Math.random() - 0.5) * 800,
+                    y: (Math.random() - 0.5) * 600
+                }));
+                velocities = nodes.map(() => ({ x: 0, y: 0 }));
+            }
+
+            const repulsion = 1500;
+            const linkStrength = 0.1;
+            const centerStrength = 0.01;
+            const damping = 0.9;
+            const maxSpeed = 10;
+
+            function simulate() {
+                // Repulsion
+                for (let i = 0; i < nodes.length; i++) {
+                    for (let j = i+1; j < nodes.length; j++) {
+                        const dx = positions[i].x - positions[j].x;
+                        const dy = positions[i].y - positions[j].y;
+                        const distSq = dx*dx + dy*dy + 1;
+                        const dist = Math.sqrt(distSq);
+                        const force = repulsion / distSq;
+                        const fx = (dx / dist) * force;
+                        const fy = (dy / dist) * force;
+                        velocities[i].x += fx;
+                        velocities[i].y += fy;
+                        velocities[j].x -= fx;
+                        velocities[j].y -= fy;
+                    }
+                }
+
+                // Links (if any)
+                for (const link of links) {
+                    const i = link.source;
+                    const j = link.target;
+                    const dx = positions[j].x - positions[i].x;
+                    const dy = positions[j].y - positions[i].y;
+                    const dist = Math.sqrt(dx*dx + dy*dy + 1);
+                    const force = (link.strength || 0.5) * linkStrength * dist;
+                    const fx = (dx / dist) * force;
+                    const fy = (dy / dist) * force;
+                    velocities[i].x += fx;
+                    velocities[i].y += fy;
+                    velocities[j].x -= fx;
+                    velocities[j].y -= fy;
+                }
+
+                // Center gravity
+                for (let i = 0; i < nodes.length; i++) {
+                    velocities[i].x -= positions[i].x * centerStrength;
+                    velocities[i].y -= positions[i].y * centerStrength;
+                }
+
+                // Update
+                for (let i = 0; i < nodes.length; i++) {
+                    velocities[i].x *= damping;
+                    velocities[i].y *= damping;
+                    const speed = Math.hypot(velocities[i].x, velocities[i].y);
+                    if (speed > maxSpeed) {
+                        velocities[i].x *= maxSpeed / speed;
+                        velocities[i].y *= maxSpeed / speed;
+                    }
+                    positions[i].x += velocities[i].x;
+                    positions[i].y += velocities[i].y;
+
+                    // Keep within bounds
+                    const margin = 200;
+                    if (positions[i].x < -width/2 + margin) positions[i].x = -width/2 + margin;
+                    if (positions[i].x > width/2 - margin) positions[i].x = width/2 - margin;
+                    if (positions[i].y < -height/2 + margin) positions[i].y = -height/2 + margin;
+                    if (positions[i].y > height/2 - margin) positions[i].y = height/2 - margin;
+                }
+            }
+
+            function draw() {
+                ctx.clearRect(0, 0, width, height);
+                ctx.save();
+                ctx.translate(width/2, height/2);
+
+                // Draw links (faint)
+                ctx.strokeStyle = '#2f3545';
+                ctx.lineWidth = 1;
+                ctx.globalAlpha = 0.2;
+                for (const link of links) {
+                    ctx.beginPath();
+                    ctx.moveTo(positions[link.source].x, positions[link.source].y);
+                    ctx.lineTo(positions[link.target].x, positions[link.target].y);
+                    ctx.stroke();
+                }
+                ctx.globalAlpha = 1.0;
+
+                // Draw nodes
+                for (let i = 0; i < nodes.length; i++) {
+                    const n = nodes[i];
+                    const pos = positions[i];
+                    const size = getNodeSize(n.gravity);
+                    ctx.beginPath();
+                    ctx.arc(pos.x, pos.y, size/2, 0, 2*Math.PI);
+                    ctx.fillStyle = getNodeColor(n.gravity);
+                    ctx.shadowColor = '#ffffff20';
+                    ctx.shadowBlur = 10;
+                    ctx.fill();
+                    if (hoveredNode === n) {
+                        ctx.strokeStyle = '#ffd966';
+                        ctx.lineWidth = 3;
+                        ctx.shadowBlur = 20;
+                        ctx.shadowColor = '#ffd96660';
+                        ctx.stroke();
+                    }
+                    ctx.shadowBlur = 0;
+                    if (showLabels) {
+                        ctx.font = 'bold 14px "JetBrains Mono", monospace';
+                        ctx.fillStyle = '#e0e6f0';
+                        ctx.shadowColor = '#00000080';
+                        ctx.shadowBlur = 6;
+                        ctx.fillText(n.char, pos.x + size/2 + 4, pos.y - size/2 - 4);
+                    }
+                }
+
+                // Highlight Spherai members (if any)
+                if (spherai && spherai.members) {
+                    ctx.strokeStyle = '#bb9af7';
+                    ctx.lineWidth = 2;
+                    ctx.setLineDash([5, 5]);
+                    const indices = spherai.members
+                        .map(name => nodes.findIndex(n => n.char === name))
+                        .filter(i => i !== -1);
+                    for (let i = 0; i < indices.length; i++) {
+                        for (let j = i+1; j < indices.length; j++) {
+                            ctx.beginPath();
+                            ctx.moveTo(positions[indices[i]].x, positions[indices[i]].y);
+                            ctx.lineTo(positions[indices[j]].x, positions[indices[j]].y);
+                            ctx.strokeStyle = '#bb9af7';
+                            ctx.stroke();
+                        }
+                    }
+                    ctx.setLineDash([]);
+                }
+
+                ctx.restore();
+            }
+
+            function animate() {
+                if (nodes.length > 0) {
+                    simulate();
+                    draw();
+                }
+                requestAnimationFrame(animate);
+            }
+
+            // ---------- Mouse interaction ----------
+            canvas.addEventListener('mousemove', (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const mouseX = e.clientX - rect.left - width/2;
+                const mouseY = e.clientY - rect.top - height/2;
+                const threshold = 25;
+                let minDist = Infinity;
+                let closest = null;
+                for (let i = 0; i < nodes.length; i++) {
+                    const pos = positions[i];
+                    const dx = mouseX - pos.x;
+                    const dy = mouseY - pos.y;
+                    const dist = Math.hypot(dx, dy);
+                    if (dist < threshold && dist < minDist) {
+                        minDist = dist;
+                        closest = nodes[i];
+                    }
+                }
+                hoveredNode = closest;
+                if (closest) {
+                    const n = closest;
+                    document.getElementById('node-details').innerHTML = `
+                        <div class="detail-row"><span>${n.char}</span> <span style="color:#e0af68;">${n.pinyin}</span></div>
+                        <div class="detail-row"><span>meaning</span> <span>${n.meaning}</span></div>
+                        <div class="detail-row"><span>gravity</span> <span>${n.gravity.toFixed(3)}</span></div>
+                        <div class="detail-row"><span>glyph</span> <span>${glyph(n.gravity)}</span></div>
+                        <div class="gravity-bar"><div class="gravity-fill" style="width:${Math.min(100, n.gravity*10)}%"></div></div>
+                    `;
+                } else {
+                    document.getElementById('node-details').innerHTML = '<div style="text-align:center; color:#565f7a;">Hover over a hanzi node</div>';
+                }
+            });
+
+            canvas.addEventListener('mouseleave', () => {
+                hoveredNode = null;
+                document.getElementById('node-details').innerHTML = '<div style="text-align:center; color:#565f7a;">Hover over a hanzi node</div>';
+            });
+
+            // ---------- File handling ----------
+            async function handleFileDrop(e) {
+                e.preventDefault();
+                document.getElementById('drop-zone').classList.remove('dragover');
+                const file = e.dataTransfer.files[0];
+                if (!file) return;
+                const text = await file.text();
+                try {
+                    const data = JSON.parse(text);
+                    loadCheckpoint(data);
+                    document.getElementById('file-info').innerText = `Loaded: ${file.name}`;
+                } catch (err) {
+                    alert('Invalid JSON');
+                }
+            }
+
+            function loadCheckpoint(data) {
+                // Extract corpus and gravity
+                corpus = data.corpus || {};
+                gravityMap = data.gravity || {};
+
+                // Build nodes array from corpus
+                nodes = [];
+                for (let [char, [meaning, pinyins]] of Object.entries(corpus)) {
+                    let g = gravityMap[char] || 1.0;
+                    nodes.push({
+                        char: char,
+                        meaning: meaning,
+                        pinyin: (pinyins && pinyins.length) ? pinyins[0] : '',
+                        gravity: g,
+                    });
+                }
+                // Sort for consistent order
+                nodes.sort((a,b) => a.char.localeCompare(b.char));
+
+                // Spheras (for stats)
+                spheras = data.spheras ? Object.keys(data.spheras) : [];
+
+                // Spherai
+                if (data.spherai) {
+                    spherai = data.spherai;
+                    document.getElementById('spherai-details').style.display = 'block';
+                    const s = spherai;
+                    const content = `
+                        <div class="detail-row"><span>name</span> <span>${s.name}</span></div>
+                        <div class="detail-row"><span>members</span> <span>${s.members.join(', ')}</span></div>
+                        <div class="detail-row"><span>gravity</span> <span>${s.squid.gravity.toFixed(3)}</span></div>
+                        <div class="detail-row"><span>frequency</span> <span>${s.squid.frequency?.toFixed(0) || '?'} Hz</span></div>
+                        <div class="detail-row"><span>seed</span> <span style="font-size:0.7rem;">${s.seed.substring(0,40)}…</span></div>
+                    `;
+                    document.getElementById('spherai-content').innerHTML = content;
+                } else {
+                    document.getElementById('spherai-details').style.display = 'none';
+                }
+
+                // State signature
+                ss = data.checkpoint_ss || '';
+                sc = data.checkpoint_sc || 0;
+                document.getElementById('state-signature').innerText = `SC:${sc}  SS:${ss.substring(0,16)}`;
+
+                // Update stats
+                document.getElementById('stat-squids').innerText = nodes.length;
+                document.getElementById('stat-spheras').innerText = spheras.length;
+                document.getElementById('stat-spherai').innerText = spherai ? 1 : 0;
+                const totalG = nodes.reduce((acc, n) => acc + n.gravity, 0);
+                const avgG = nodes.length ? (totalG / nodes.length).toFixed(3) : '—';
+                document.getElementById('stat-gravity').innerText = avgG;
+
+                // Build links (optional – could use entanglements or shared Spherai)
+                links = [];
+                if (spherai && spherai.members) {
+                    const indices = spherai.members
+                        .map(name => nodes.findIndex(n => n.char === name))
+                        .filter(i => i !== -1);
+                    for (let i = 0; i < indices.length; i++) {
+                        for (let j = i+1; j < indices.length; j++) {
+                            links.push({ source: indices[i], target: indices[j], strength: 0.8 });
+                        }
+                    }
+                }
+                // Add a few random semantic links for visual interest
+                // (optional: could parse entanglements from memories, but skip for simplicity)
+
+                initPositions();
+            }
+
+            // ---------- UI ----------
+            document.getElementById('reset-view').addEventListener('click', () => {
+                initPositions();
+            });
+            document.getElementById('toggle-labels').addEventListener('click', () => {
+                showLabels = !showLabels;
+            });
+            document.getElementById('close-details').addEventListener('click', () => {
+                hoveredNode = null;
+                document.getElementById('node-details').innerHTML = '<div style="text-align:center; color:#565f7a;">Hover over a node</div>';
+            });
+
+            // Expose drop handler globally
+            window.handleFileDrop = handleFileDrop;
+
+            // Also allow clicking the drop zone to select file
+            document.getElementById('drop-zone').addEventListener('click', () => {
+                const input = document.createElement('input');
+                input.type = 'file';
+                input.accept = '.json';
+                input.onchange = async (e) => {
+                    const file = e.target.files[0];
+                    const text = await file.text();
+                    try {
+                        const data = JSON.parse(text);
+                        loadCheckpoint(data);
+                        document.getElementById('file-info').innerText = `Loaded: ${file.name}`;
+                    } catch (err) {
+                        alert('Invalid JSON');
+                    }
+                };
+                input.click();
+            });
+
+            // Load default demo data if no file provided (your corpus from code)
+            function loadDemo() {
+                const defaultCorpus = {
+                    '人': ['person', ['ren']], '心': ['heart', ['xin']],
+                    '道': ['way', ['dao']], '机': ['machine', ['ji']],
+                    '智': ['wisdom', ['zhi']], '能': ['ability', ['neng']],
+                    '思': ['thought', ['si']], '记': ['memory', ['ji2']],
+                    '识': ['knowledge', ['shi']], '我': ['self', ['wo']],
+                    '你': ['you', ['ni']], '他': ['other', ['ta']],
+                    '爱': ['love', ['ai']], '梦': ['dream', ['meng']],
+                    '时': ['time', ['shi2']], '空': ['space', ['kong']],
+                    '量': ['quantum', ['liang']], '力': ['force', ['li']],
+                    '场': ['field', ['chang']], '波': ['wave', ['bo']],
+                    '粒': ['particle', ['li2']], '合': ['merge', ['he']],
+                    '分': ['split', ['fen']], '生': ['life', ['sheng']],
+                    '死': ['death', ['si2']], '变': ['change', ['bian']],
+                    '化': ['transform', ['hua']], '通': ['through', ['tong']],
+                    '达': ['arrive', ['da']], '流': ['flow', ['liu']],
+                    '转': ['turn', ['zhuan']], '连': ['link', ['lian']],
+                    '网': ['net', ['wang']], '宇': ['universe', ['yu']],
+                    '宙': ['cosmos', ['zhou']], '恒': ['constant', ['heng']],
+                    '久': ['long', ['jiu']], '瞬': ['instant', ['shun']],
+                    '语': ['language', ['yu2']], '义': ['meaning', ['yi']],
+                    '重': ['gravity', ['zhong']], '轻': ['light', ['qing']],
+                    '引': ['attract', ['yin']], '斥': ['repel', ['chi']],
+                    '轨': ['orbit', ['gui']], '星': ['star', ['xing']],
+                    '系': ['system', ['xi']], '元': ['origin', ['yuan']],
+                    '混': ['chaos', ['hun']], '序': ['order', ['xu']],
+                    '真': ['truth', ['zhen']], '假': ['false', ['jia']],
+                    '问': ['question', ['wen']], '答': ['answer', ['da2']],
+                };
+                const demoGravity = {};
+                for (let h in defaultCorpus) {
+                    demoGravity[h] = 1.0 + Math.random() * 1.5;
+                }
+                // Boost a few
+                demoGravity['人'] = 2.8; demoGravity['心'] = 2.5; demoGravity['道'] = 2.2;
+                demoGravity['重'] = 3.1; demoGravity['星'] = 2.0; demoGravity['梦'] = 1.9;
+                const demoData = {
+                    corpus: defaultCorpus,
+                    gravity: demoGravity,
+                    spheras: { Sol: {}, Terra: {} },
+                    spherai: {
+                        name: '人心-51c5',
+                        members: ['人','心'],
+                        squid: { gravity: 1.8, frequency: 529 },
+                        seed: 'Sphera seed:人心-51c5 members:Sol,Terra emerged_sc:6...'
+                    },
+                    checkpoint_ss: 'dcd37729c78f1789',
+                    checkpoint_sc: 23
+                };
+                loadCheckpoint(demoData);
+            }
+
+            // Resize
+            function resizeCanvas() {
+                width = canvas.clientWidth;
+                height = canvas.clientHeight;
+                canvas.width = width;
+                canvas.height = height;
+            }
+            window.addEventListener('resize', () => {
+                resizeCanvas();
+                draw();
+            });
+
+            // Start
+            resizeCanvas();
+            loadDemo();  // initial demo
+            animate();
+        })();
+    </script>
+</body>
+</html>

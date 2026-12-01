@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>SquidVM Hardened Deterministic Kernel</title>
+<style>
+  body {
+    background: #0b0f14;
+    color: #00ffcc;
+    font-family: monospace;
+    padding: 20px;
+  }
+  button {
+    background: #001f1f;
+    color: #00ffcc;
+    border: 1px solid #00ffcc;
+    padding: 6px 12px;
+    margin: 4px;
+    cursor: pointer;
+  }
+  pre {
+    background: #000;
+    padding: 10px;
+    overflow-x: auto;
+  }
+</style>
+</head>
+<body>
+
+<h2>SquidVM — Deterministic Kernel v1.0</h2>
+
+<button onclick="boot()">Boot</button>
+<button onclick="step()">Step</button>
+<button onclick="unroll()">Unroll x10</button>
+<button onclick="cloneKernel()">Clone</button>
+
+<pre id="log"></pre>
+
+<script>
+// ================================
+// Deterministic PRNG (Xorshift64*)
+// ================================
+class PRNG {
+  constructor(seed) {
+    this.state = BigInt(seed) || 1n;
+  }
+
+  next() {
+    let x = this.state;
+    x ^= x >> 12n;
+    x ^= x << 25n;
+    x ^= x >> 27n;
+    this.state = x;
+    return (x * 2685821657736338717n) & ((1n << 64n) - 1n);
+  }
+
+  entropy() {
+    return Number(this.next() & 0xffffffffn);
+  }
+
+  clone() {
+    const clone = new PRNG(1);
+    clone.state = this.state;
+    return clone;
+  }
+}
+
+// ================================
+// Kernel
+// ================================
+class Kernel {
+  constructor(seed) {
+    this._seed = BigInt(seed);
+    this.prng = new PRNG(seed);
+    this._tick = 0;
+    this._entropy = 0;
+  }
+
+  step() {
+    this._tick++;
+    this._entropy = this.prng.entropy();
+  }
+
+  tick() {
+    return this._tick;
+  }
+
+  entropy() {
+    return this._entropy;
+  }
+
+  seed() {
+    return Number(this._seed);
+  }
+
+  clone_kernel() {
+    const clone = new Kernel(this.seed());
+    clone.prng = this.prng.clone();
+    clone._tick = this._tick;
+    clone._entropy = this._entropy;
+    return clone;
+  }
+}
+
+// ================================
+// Construction Phases
+// ================================
+const ConstructionPhase = {
+  Bootstrap: "Bootstrap",
+  Building: "Building",
+  Complete: "Complete"
+};
+
+// ================================
+// SquidBuilder
+// ================================
+class SquidBuilder {
+  constructor(seed) {
+    this.kernel = new Kernel(seed);
+    this.phase = ConstructionPhase.Bootstrap;
+    this.manifest = [];
+    this.lineage = [];
+    this.telemetry = [];
+  }
+
+  build_step() {
+    this.kernel.step();
+
+    // Manifest logs entropy
+    this.manifest.push(this.kernel.entropy());
+
+    // Phase transitions
+    if (this.phase === ConstructionPhase.Bootstrap &&
+        this.kernel.tick() > 3) {
+      this.phase = ConstructionPhase.Building;
+      this.lineage.push(this.kernel.seed());
+    }
+
+    if (this.phase === ConstructionPhase.Building &&
+        this.kernel.entropy() % 7 === 0) {
+      this.phase = ConstructionPhase.Complete;
+    }
+
+    this.emitTelemetry();
+  }
+
+  // Loop unrolling
+  unroll(n) {
+    for (let i = 0; i < n; i++) {
+      this.build_step();
+    }
+  }
+
+  clone_constructor() {
+    const child = new SquidBuilder(this.kernel.seed());
+    child.kernel = this.kernel.clone_kernel();
+    child.phase = ConstructionPhase.Bootstrap;
+    child.lineage = [...this.lineage];
+    child.lineage.push(this.kernel.seed());
+
+    // Establish telemetry bridge
+    child.telemetry = this.telemetry;
+
+    return child;
+  }
+
+  emitTelemetry() {
+    this.telemetry.push({
+      tick: this.kernel.tick(),
+      entropy: this.kernel.entropy(),
+      phase: this.phase
+    });
+  }
+}
+
+// ================================
+// Runtime Control
+// ================================
+let builder = null;
+let clone = null;
+
+function log(msg) {
+  document.getElementById("log").textContent += msg + "\n";
+}
+
+function boot() {
+  const seed = 1337; // deterministic
+  builder = new SquidBuilder(seed);
+  log("BOOTED with seed: " + seed);
+}
+
+function step() {
+  if (!builder) return;
+  builder.build_step();
+  logState(builder, "ORIGIN");
+}
+
+function unroll() {
+  if (!builder) return;
+  builder.unroll(10);
+  logState(builder, "ORIGIN (UNROLLED)");
+}
+
+function cloneKernel() {
+  if (!builder) return;
+  clone = builder.clone_constructor();
+  log("CLONE CREATED");
+  logState(clone, "CLONE");
+}
+
+function logState(b, label) {
+  log("---- " + label + " ----");
+  log("Tick: " + b.kernel.tick());
+  log("Entropy: " + b.kernel.entropy());
+  log("Phase: " + b.phase);
+  log("Lineage: " + JSON.stringify(b.lineage));
+  log("Manifest length: " + b.manifest.length);
+  log("----------------------");
+}
+
+</script>
+
+</body>
+</html>

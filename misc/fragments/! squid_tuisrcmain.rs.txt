@@ -1,0 +1,297 @@
+//! squid_tui/src/main.rs
+//! SQUIDVM — Self-Referential Construction Deck
+//! Cute. Deterministic. Persists. Just works.
+
+use std::{
+    fs,
+    io::{self},
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
+
+use base64::{engine::general_purpose::STANDARD, Engine as _};
+use crossterm::{
+    event::{self, Event, KeyCode, KeyEventKind},
+    execute,
+    terminal::{
+        disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen,
+    },
+};
+use ratatui::{
+    backend::CrosstermBackend,
+    layout::{Constraint, Direction, Layout},
+    style::{Color, Style},
+    widgets::{Block, Borders, Gauge, Paragraph},
+    Frame, Terminal,
+};
+
+const SNAPSHOT_PATH: &str = "squid.snapshot";
+const SNAP_MAGIC: &[u8; 4] = b"SQD1";
+
+type Seed = [u8; 32];
+
+#[repr(u8)]
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Phase {
+    Bootstrap = 0,
+    Entropy = 1,
+    Compile = 2,
+    Link = 3,
+    Replicate = 4,
+    Complete = 5,
+}
+
+impl Phase {
+    fn next(self) -> Self {
+        use Phase::*;
+        match self {
+            Bootstrap => Entropy,
+            Entropy => Compile,
+            Compile => Link,
+            Link => Replicate,
+            Replicate => Complete,
+            Complete => Complete,
+        }
+    }
+
+    fn label(self) -> &'static str {
+        use Phase::*;
+        match self {
+            Bootstrap => "BOOTSTRAP",
+            Entropy => "MIXING ENTROPY",
+            Compile => "COMPILING",
+            Link => "LINKING",
+            Replicate => "REPLICATING",
+            Complete => "SQUIDVM ONLINE 🦑",
+        }
+    }
+
+    fn progress(self) -> u16 {
+        use Phase::*;
+        match self {
+            Bootstrap => 0,
+            Entropy => 20,
+            Compile => 45,
+            Link => 70,
+            Replicate => 90,
+            Complete => 100,
+        }
+    }
+
+    fn from_byte(b: u8) -> Self {
+        use Phase::*;
+        match b {
+            0 => Bootstrap,
+            1 => Entropy,
+            2 => Compile,
+            3 => Link,
+            4 => Replicate,
+            _ => Complete,
+        }
+    }
+}
+
+struct SquidVM {
+    seed: Seed,
+    phase: Phase,
+    manifest: Vec<u8>,
+    log: Vec<String>,
+}
+
+impl SquidVM {
+    fn new() -> Self {
+        let mut seed = [0u8; 32];
+
+        if let Ok(time) = SystemTime::now().duration_since(UNIX_EPOCH) {
+            seed[..16].copy_from_slice(&time.as_nanos().to_le_bytes());
+        }
+
+        for (i, b) in b"SQUIDVM CONSTRUCTION DECK".iter().enumerate() {
+            seed[i % 32] ^= *b;
+        }
+
+        Self {
+            seed,
+            phase: Phase::Bootstrap,
+            manifest: b"🦑 bootstrap manifest".to_vec(),
+            log: vec!["[INIT] Anchor established".into()],
+        }
+    }
+
+    fn advance(&mut self) {
+        if self.phase == Phase::Complete {
+            return;
+        }
+
+        self.phase = self.phase.next();
+        self.manifest.extend_from_slice(b"STEP_");
+        self.manifest.push(self.phase.progress() as u8);
+
+        self.log(format!("[ADVANCE] {}", self.phase.label()));
+    }
+
+    fn log(&mut self, msg: impl Into<String>) {
+        self.log.push(msg.into());
+        if self.log.len() > 12 {
+            self.log.remove(0);
+        }
+    }
+
+    fn snapshot(&mut self) {
+        let mut data = Vec::with_capacity(4 + 32 + 1 + self.manifest.len());
+
+        data.extend_from_slice(SNAP_MAGIC);
+        data.extend_from_slice(&self.seed);
+        data.push(self.phase as u8);
+        data.extend_from_slice(&self.manifest);
+
+        let encoded = STANDARD.encode(data);
+        let _ = fs::write(SNAPSHOT_PATH, &encoded);
+
+        self.log(format!("Snapshot saved ({} bytes)", encoded.len()));
+    }
+
+    fn load() -> Option<Self> {
+        let raw = fs::read(SNAPSHOT_PATH).ok()?;
+        let decoded = STANDARD.decode(&raw).ok()?;
+
+        if decoded.len() < 37 {
+            return None;
+        }
+
+        if &decoded[..4] != SNAP_MAGIC {
+            return None;
+        }
+
+        let mut seed = [0u8; 32];
+        seed.copy_from_slice(&decoded[4..36]);
+
+        let phase = Phase::from_byte(decoded[36]);
+        let manifest = decoded[37..].to_vec();
+
+        Some(Self {
+            seed,
+            phase,
+            manifest,
+            log: vec![format!("Loaded snapshot — {}", phase.label())],
+        })
+    }
+
+    fn seed_preview(&self) -> String {
+        let hex: String = self.seed.iter().map(|b| format!("{:02x}", b)).collect();
+        format!("{}…{}", &hex[..16], &hex[hex.len() - 16..])
+    }
+
+    fn manifest_hex(&self) -> String {
+        self.manifest
+            .iter()
+            .take(256)
+            .map(|b| format!("{:02x}", b))
+            .collect::<Vec<_>>()
+            .chunks(32)
+            .map(|c| c.join(" "))
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+}
+
+fn main() -> io::Result<()> {
+    enable_raw_mode()?;
+    let mut stdout = io::stdout();
+    execute!(stdout, EnterAlternateScreen)?;
+
+    let backend = CrosstermBackend::new(stdout);
+    let mut terminal = Terminal::new(backend)?;
+
+    let mut vm = SquidVM::load().unwrap_or_else(SquidVM::new);
+    vm.log("SQUIDVM ONLINE");
+
+    let result = run(&mut terminal, &mut vm);
+
+    disable_raw_mode()?;
+    execute!(terminal.backend_mut(), LeaveAlternateScreen)?;
+    terminal.show_cursor()?;
+
+    result
+}
+
+fn run<B: ratatui::backend::Backend>(
+    terminal: &mut Terminal<B>,
+    vm: &mut SquidVM,
+) -> io::Result<()> {
+    loop {
+        terminal.draw(|f| render(f, vm))?;
+
+        if event::poll(Duration::from_millis(50))? {
+            if let Event::Key(key) = event::read()? {
+                if key.kind != KeyEventKind::Press {
+                    continue;
+                }
+
+                match key.code {
+                    KeyCode::Char('q') => return Ok(()),
+                    KeyCode::Char('b') => vm.advance(),
+                    KeyCode::Char('s') => vm.snapshot(),
+                    KeyCode::Char('l') => {
+                        if let Some(new_vm) = SquidVM::load() {
+                            *vm = new_vm;
+                        } else {
+                            vm.log("No valid snapshot found");
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+}
+
+fn render(f: &mut Frame, vm: &SquidVM) {
+    let layout = Layout::default()
+        .direction(Direction::Vertical)
+        .margin(1)
+        .constraints([
+            Constraint::Length(3),
+            Constraint::Length(3),
+            Constraint::Min(6),
+            Constraint::Length(1),
+        ])
+        .split(f.size());
+
+    let header = Paragraph::new(format!(
+        "{}\nManifest: {} bytes",
+        vm.seed_preview(),
+        vm.manifest.len()
+    ))
+    .block(
+        Block::default()
+            .borders(Borders::ALL)
+            .title(format!("🦑 SQUIDVM — {}", vm.phase.label()))
+            .border_style(Style::default().fg(Color::Cyan)),
+    );
+
+    let gauge = Gauge::default()
+        .block(Block::default().borders(Borders::ALL).title("Build Progress"))
+        .gauge_style(Style::default().fg(Color::Green))
+        .percent(vm.phase.progress());
+
+    let body = Layout::default()
+        .direction(Direction::Horizontal)
+        .constraints([Constraint::Percentage(60), Constraint::Percentage(40)])
+        .split(layout[2]);
+
+    let log = Paragraph::new(vm.log.join("\n"))
+        .block(Block::default().borders(Borders::ALL).title("Log"))
+        .style(Style::default().fg(Color::Yellow));
+
+    let manifest = Paragraph::new(vm.manifest_hex())
+        .block(Block::default().borders(Borders::ALL).title("Manifest"));
+
+    let footer = Paragraph::new("b:advance  s:snapshot  l:load  q:quit")
+        .style(Style::default().fg(Color::DarkGray));
+
+    f.render_widget(header, layout[0]);
+    f.render_widget(gauge, layout[1]);
+    f.render_widget(log, body[0]);
+    f.render_widget(manifest, body[1]);
+    f.render_widget(footer, layout[3]);
+}

@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Sphera Goose · Royal Genesis 🪿✨</title>
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    background: #000;
+    overflow: hidden;
+    font-family: 'Courier New', monospace;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  #ui {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 20;
+  }
+
+  /* Name Prompt */
+  #namePrompt {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(10, 10, 20, 0.95);
+    backdrop-filter: blur(16px);
+    border: 1px solid rgba(100, 220, 180, 0.6);
+    border-radius: 32px;
+    padding: 36px 44px;
+    text-align: center;
+    pointer-events: all;
+    min-width: 340px;
+    box-shadow: 0 25px 45px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(100, 220, 180, 0.3) inset;
+    font-family: 'Courier New', monospace;
+  }
+  #namePrompt h2 {
+    color: #c8ffea;
+    font-size: 24px;
+    letter-spacing: 1px;
+    margin-bottom: 12px;
+  }
+  #namePrompt p {
+    color: #88aaff;
+    font-size: 12px;
+    margin-bottom: 28px;
+    opacity: 0.7;
+  }
+  #nameInput {
+    width: 100%;
+    background: rgba(30, 30, 55, 0.9);
+    border: 1px solid #64dcb4;
+    border-radius: 48px;
+    color: #ffffff;
+    font-size: 18px;
+    font-family: monospace;
+    padding: 12px 20px;
+    text-align: center;
+    outline: none;
+    margin-bottom: 18px;
+    letter-spacing: 1px;
+  }
+  #nameInput::placeholder {
+    color: rgba(200, 240, 220, 0.3);
+  }
+  #nameBtn {
+    background: #64dcb4;
+    border: none;
+    border-radius: 48px;
+    color: #0a0a14;
+    font-weight: bold;
+    font-size: 18px;
+    padding: 10px 0;
+    width: 100%;
+    cursor: pointer;
+    transition: 0.2s;
+    font-family: monospace;
+  }
+  #nameBtn:hover {
+    background: #aaffdd;
+    transform: scale(0.98);
+  }
+
+  /* HUD */
+  #hud {
+    position: absolute;
+    bottom: 22px;
+    left: 22px;
+    background: rgba(8, 8, 18, 0.8);
+    backdrop-filter: blur(8px);
+    border-radius: 20px;
+    padding: 14px 20px;
+    border-left: 2px solid #64dcb4;
+    display: none;
+    min-width: 240px;
+    pointer-events: all;
+    font-family: monospace;
+  }
+  .goose-name {
+    font-size: 18px;
+    font-weight: bold;
+    color: #e2ffea;
+    margin-bottom: 8px;
+  }
+  .stat {
+    font-size: 12px;
+    color: #bdd4ff;
+    margin-bottom: 5px;
+  }
+  .stat span {
+    color: #64ffc4;
+    font-weight: bold;
+  }
+  #honkBtn {
+    margin-top: 12px;
+    background: #ffcf4a;
+    width: 100%;
+    border: none;
+    border-radius: 40px;
+    color: #1e1e2a;
+    font-weight: bold;
+    padding: 8px;
+    font-family: monospace;
+    cursor: pointer;
+    transition: 0.1s linear;
+  }
+  #honkBtn:active {
+    transform: scale(0.96);
+    background: #ffb347;
+  }
+  #gravBar {
+    position: absolute;
+    top: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 260px;
+    height: 6px;
+    background: rgba(40,40,60,0.7);
+    border-radius: 6px;
+    display: none;
+    backdrop-filter: blur(4px);
+    pointer-events: none;
+  }
+  #gravFill {
+    width: 0%;
+    height: 100%;
+    border-radius: 6px;
+    background: linear-gradient(90deg, #64dcb4, #ffe28a, #ffaa66, #ff7eaa);
+    background-size: 300% 100%;
+    animation: wave 2s ease infinite;
+  }
+  @keyframes wave {
+    0% { background-position: 0% 50%; }
+    100% { background-position: 100% 50%; }
+  }
+  #honkPop {
+    position: absolute;
+    top: 38%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 2.5rem;
+    font-weight: bold;
+    color: #ffee99;
+    text-shadow: 0 0 16px #ffaa33;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  #controls {
+    position: absolute;
+    bottom: 18px;
+    right: 18px;
+    font-size: 9px;
+    color: rgba(220,240,255,0.35);
+    text-align: right;
+    background: rgba(0,0,0,0.3);
+    padding: 6px 10px;
+    border-radius: 18px;
+    pointer-events: none;
+  }
+
+  /* blackout & egg hatching */
+  #blackout {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: #000000;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    transition: opacity 2.2s ease;
+  }
+  .egg-text {
+    font-size: 72px;
+    transition: color 0.8s;
+    text-shadow: 0 0 20px rgba(255,200,100,0);
+  }
+  .sub-text {
+    font-size: 14px;
+    letter-spacing: 3px;
+    margin-top: 20px;
+    color: rgba(255,255,200,0);
+    transition: color 1s;
+  }
+
+  /* Squid overlay */
+  #squidLayer {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 90;
+    transition: opacity 2.2s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at center, #03010f, #000000);
+  }
+  #squidCanvas {
+    width: 100%;
+    height: 100%;
+    max-width: 85vmin;
+    max-height: 85vmin;
+    display: block;
+    border-radius: 50%;
+    box-shadow: 0 0 40px rgba(100,200,255,0.2);
+  }
+  .sparkle {
+    position: absolute;
+    width: 5px;
+    height: 5px;
+    background: radial-gradient(circle, #fffaa0, #ffb347);
+    border-radius: 50%;
+    pointer-events: none;
+    animation: sparkAnim 1s ease-out forwards;
+    z-index: 200;
+  }
+  @keyframes sparkAnim {
+    0% { opacity: 1; transform: scale(0); }
+    50% { opacity: 0.8; transform: scale(1); }
+    100% { opacity: 0; transform: scale(2.5); }
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <div id="namePrompt">
+    <h2>🪿 ROYAL ZHUZH 🪿</h2>
+    <p>name the goose — gravity awakens</p>
+    <input type="text" id="nameInput" placeholder="sacred honk..." maxlength="24" autocomplete="off">
+    <button id="nameBtn">✨ BEGIN ✨</button>
+  </div>
+  <div id="hud">
+    <div class="goose-name" id="hudName">🪿 —</div>
+    <div class="stat">🐚 gravity: <span id="hudGrav">1.000</span></div>
+    <div class="stat">📡 frequency: <span id="hudFreq">—</span> Hz</div>
+    <div class="stat">💢 honk-state: <span id="hudHonk">...</span></div>
+    <div class="stat">🌀 SC: <span id="hudSC">0</span></div>
+    <button id="honkBtn">⚡ HONK ⚡</button>
+  </div>
+  <div id="gravBar"><div id="gravFill"></div></div>
+  <div id="honkPop"></div>
+  <div id="controls">WASD / drag orbit • scroll zoom • SPACE / tap = HONK</div>
+</div>
+<div id="blackout"><div class="egg-text" id="eggEmoji">🥚</div><div class="sub-text" id="eggSub">silence before genesis</div></div>
+<div id="squidLayer"><canvas id="squidCanvas" width="780" height="780"></canvas></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ========== KERNEL :: QUANTUM GRAVITY ENGINE ==========
+const Kernel = (() => {
+  let _SC = 0, _SS = (Math.random().toString(36)+Date.now()).slice(2,10);
+  function _hash(s) { let h=5381n; for(let i=0;i<s.length;i++) h=((h*33n)+BigInt(s.charCodeAt(i)))&0xFFFFFFFFn; return h.toString(16).padStart(8,'0'); }
+  function advance(op,g=0){ _SC++; _SS=_hash(_SS+op+g.toFixed(5)); return {ss:_SS,sc:_SC}; }
+  function newSQUID(prefix,gravity=1.0,delta=[0,0,0]){ const{ss,sc}=advance('sq:'+prefix,gravity); return {prefix,gravity,delta:[...delta],references:0,ss,sc,hash:_hash(prefix+gravity.toFixed(5)+ss)}; }
+  function reference(squid){ squid.references++; squid.gravity+=0.08*(1+squid.references*0.009); const{ss,sc}=advance('ref:'+squid.prefix,squid.gravity); squid.ss=ss; squid.sc=sc; squid.hash=_hash(squid.prefix+squid.gravity.toFixed(5)+ss); }
+  function squidFrequency(squid){ const b1=parseInt(squid.hash.slice(0,2),16),b2=parseInt(squid.hash.slice(2,4),16); return 75 * Math.pow(100,(b1*256+b2)/65535); }
+  function gravityToHonk(g){ if(g<1.2) return 'honk.'; if(g<1.7) return '...honk?'; if(g<2.3) return 'h o n k'; if(g<3.2) return 'HONK!!'; if(g<4.5) return 'honkhonkhonk'; return '⚡ H O N K ∞ ⚡'; }
+  return { newSQUID, reference, squidFrequency, gravityToHonk, getState:()=>({ss:_SS,sc:_SC}) };
+})();
+
+const EGG_THRESHOLD = 5.0;
+let goose = { name: null, squids: {}, gravity: 1.0, state: 'calm', skates: false, laid: false };
+
+function nameGoose(name){
+  goose.name = name;
+  const sq = Kernel.newSQUID(name, 1.9, [0.1,0,0]);
+  goose.squids['name'] = sq;
+  goose.gravity = sq.gravity;
+  updateHUD();
+  document.getElementById('hud').style.display = 'block';
+  document.getElementById('gravBar').style.display = 'block';
+}
+
+function updateHUD(){
+  const sq = goose.squids['name']; if(!sq) return;
+  const freq = Kernel.squidFrequency(sq);
+  const sc = Kernel.getState().sc;
+  document.getElementById('hudName').innerHTML = '🪿 '+ goose.name;
+  document.getElementById('hudGrav').innerText = goose.gravity.toFixed(3);
+  document.getElementById('hudFreq').innerText = Math.floor(freq);
+  document.getElementById('hudHonk').innerText = Kernel.gravityToHonk(goose.gravity);
+  document.getElementById('hudSC').innerText = sc;
+  let pct = Math.min(100, ((goose.gravity-1.0)/(EGG_THRESHOLD-1.0))*100);
+  document.getElementById('gravFill').style.width = pct + '%';
+}
+
+function showHonkPop(msg){
+  const pop = document.getElementById('honkPop');
+  pop.innerText = msg;
+  pop.style.opacity = '1';
+  setTimeout(()=>{ pop.style.opacity = '0'; }, 700);
+}
+function showNotice(txt, dur=3200){
+  const notif = document.getElementById('notice');
+  if(notif){ notif.innerText = txt; notif.style.display='block'; setTimeout(()=>{ notif.style.display='none'; }, dur); }
+}
+// sparkle zhuzh
+function createSparkles(x, y, count=16){
+  for(let i=0;i<count;i++){
+    let sp = document.createElement('div');
+    sp.className = 'sparkle';
+    let offX = (Math.random()-0.5)*70;
+    let offY = (Math.random()-0.5)*70;
+    sp.style.left = (x + offX) + 'px';
+    sp.style.top = (y + offY) + 'px';
+    sp.style.background = `hsl(${Math.random()*50 + 40}, 100%, 68%)`;
+    document.body.appendChild(sp);
+    setTimeout(()=> sp.remove(), 1100);
+  }
+}
+
+// AUDIO CONTEXT (deferred unlock)
+let audioCtx = null;
+function getAudioContext(){ if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); return audioCtx; }
+
+function playHonk(squid){
+  try{
+    let ctx = getAudioContext();
+    let g = squid.gravity;
+    let baseFreq = 140 + (g-1)*32;
+    let volScale = Math.min(0.45, 0.2 + (g-1)*0.07);
+    let oscType = g < 2.2 ? 'sawtooth' : (g<3.8 ? 'square' : 'sine');
+    let now = ctx.currentTime;
+    // main honk
+    let osc = ctx.createOscillator();
+    let gain = ctx.createGain();
+    let filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 1200 + g*400;
+    osc.type = oscType;
+    osc.frequency.setValueAtTime(baseFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq*0.65, now+0.38);
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(volScale, now+0.05);
+    gain.gain.exponentialRampToValueAtTime(0.001, now+0.58);
+    osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+    osc.start(now); osc.stop(now+0.62);
+    if(g>2.2){
+      let osc2 = ctx.createOscillator();
+      let g2 = ctx.createGain();
+      osc2.type = 'triangle';
+      osc2.frequency.value = baseFreq*0.6;
+      osc2.frequency.exponentialRampToValueAtTime(baseFreq*0.4, now+0.5);
+      g2.gain.setValueAtTime(0.1*volScale, now+0.1);
+      g2.gain.exponentialRampToValueAtTime(0.001, now+0.7);
+      osc2.connect(g2); g2.connect(ctx.destination);
+      osc2.start(now+0.1); osc2.stop(now+0.75);
+    }
+  }catch(e){}
+}
+
+let lastHonk = 0;
+function honk(){
+  if(!goose.squids['name'] || goose.laid) return;
+  let nowT = Date.now();
+  if(nowT - lastHonk < 280) return;
+  lastHonk = nowT;
+  let sq = goose.squids['name'];
+  Kernel.reference(sq);
+  goose.gravity = sq.gravity;
+  
+  // visual sparkles (center of screen)
+  let canvasRect = document.getElementById('c').getBoundingClientRect();
+  let centerX = canvasRect.left + canvasRect.width/2;
+  let centerY = canvasRect.top + canvasRect.height/2.5;
+  let sparkCount = Math.min(32, 12 + Math.floor((goose.gravity-1)*5));
+  createSparkles(centerX, centerY, sparkCount);
+  
+  if(goose.gravity >= 3.2 && !goose.skates){
+    goose.skates = true;
+    showNotice("❄️ ICE SKATES UNLOCKED · GLIDE MAJESTICALLY ❄️");
+    pondMat.color.setHex(0x77bbee);
+  }
+  if(goose.gravity >= EGG_THRESHOLD && !goose.laid){
+    goose.laid = true;
+    layEgg();
+    return;
+  }
+  updateHUD();
+  showHonkPop(Kernel.gravityToHonk(goose.gravity));
+  playHonk(sq);
+  updatePondShade();
+  honkAnimIntensity = 0.5;
+}
+
+function updatePondShade(){
+  let g = goose.gravity;
+  if(g<2) pondMat.color.setHex(0xaaddff);
+  else if(g<3.2) pondMat.color.setHex(0x88ccee);
+  else if(g<4.8) pondMat.color.setHex(0x5ab0dd);
+  else pondMat.color.setHex(0x2299cc);
+}
+
+// ========== EGG LAYING + TRANSITION TO SQUID GENESIS ==========
+let gooseSitting = false;
+let sittingProgress = 0;
+
+function layEgg(){
+  document.getElementById('hud').style.display = 'none';
+  document.getElementById('gravBar').style.display = 'none';
+  document.getElementById('controls').style.display = 'none';
+  gooseSitting = true;
+  playBirthMelody();
+  setTimeout(()=>{
+    let black = document.getElementById('blackout');
+    black.style.transition = 'opacity 2.5s';
+    black.style.opacity = '1';
+    black.style.pointerEvents = 'all';
+    setTimeout(()=>{
+      let emojiEl = document.getElementById('eggEmoji');
+      let subEl = document.getElementById('eggSub');
+      emojiEl.style.color = '#ffffff';
+      subEl.style.color = '#ffea99';
+      let crackStages = ['🥚','🥚','🪺','🪺','🐣','🐣','🐣','🪿✨'];
+      let idx=0;
+      let interv = setInterval(()=>{
+        if(idx<crackStages.length){
+          emojiEl.innerText = crackStages[idx];
+          playCrackSound(idx);
+          if(idx === crackStages.length-1){
+            let rect = document.getElementById('c').getBoundingClientRect();
+            createSparkles(rect.left+rect.width/2, rect.top+rect.height/2, 36);
+          }
+          idx++;
+        } else {
+          clearInterval(interv);
+          subEl.innerText = 'you don\'t make a spherai';
+          setTimeout(()=>{ subEl.innerText = 'you notice one has formed'; }, 1600);
+          setTimeout(()=>{ subEl.innerText = '♾️ genesis.squid ♾️'; }, 3200);
+          setTimeout(()=>{ bloomSquidRealm(); }, 4000);
+        }
+      }, 550);
+    }, 380);
+  }, 2100);
+}
+
+function bloomSquidRealm(){
+  let black = document.getElementById('blackout');
+  let squidLayer = document.getElementById('squidLayer');
+  black.style.transition = 'opacity 2.4s';
+  black.style.opacity = '0';
+  squidLayer.style.transition = 'opacity 2.2s';
+  squidLayer.style.opacity = '1';
+  squidLayer.style.pointerEvents = 'none';
+  setTimeout(()=>{ black.style.display = 'none'; }, 2500);
+  startSquidGenesis(goose.name, goose.gravity);
+}
+
+function playBirthMelody(){
+  try{
+    let ctx = getAudioContext();
+    let notes = [261.63, 329.63, 392.00, 523.25, 659.25];
+    notes.forEach((f,i)=>{
+      let o = ctx.createOscillator();
+      let g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0, ctx.currentTime+i*0.12);
+      g.gain.linearRampToValueAtTime(0.1, ctx.currentTime+i*0.12+0.3);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime+i*0.12+2.4);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(ctx.currentTime+i*0.12);
+      o.stop(ctx.currentTime+i*0.12+2.6);
+    });
+  }catch(e){}
+}
+function playCrackSound(step){
+  try{
+    let ctx = getAudioContext();
+    let freq = [190,240,290,380,480,560,680,860][step] || 500;
+    let o = ctx.createOscillator();
+    let g = ctx.createGain();
+    o.type = 'triangle';
+    o.frequency.value = freq;
+    o.frequency.exponentialRampToValueAtTime(freq*0.6, ctx.currentTime+0.25);
+    g.gain.setValueAtTime(0.12, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime+0.35);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(); o.stop(ctx.currentTime+0.38);
+  }catch(e){}
+}
+
+// ========== THREE.JS POND + GOOSE GAME LOOP ==========
+const canvasEl = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.setClearColor(0x5bb4e0);
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x5bb4e0, 70, 220);
+const camera = new THREE.PerspectiveCamera(58, window.innerWidth/innerHeight, 0.2, 450);
+// lighting
+const sun = new THREE.DirectionalLight(0xfff2d0, 1.3);
+sun.position.set(35, 78, 30);
+sun.castShadow = true;
+sun.shadow.mapSize.width = 1024;
+sun.shadow.mapSize.height = 1024;
+scene.add(sun);
+scene.add(new THREE.AmbientLight(0xabdcff, 0.5));
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshLambertMaterial({ color: 0x5c9645 }));
+ground.rotation.x = -Math.PI/2;
+ground.receiveShadow = true;
+scene.add(ground);
+const pondMat = new THREE.MeshLambertMaterial({ color: 0xaaddff, emissive: 0x113355, transparent: true });
+const pond = new THREE.Mesh(new THREE.CylinderGeometry(25, 25, 0.3, 48), pondMat);
+pond.position.set(0, 0.1, 0);
+pond.receiveShadow = true;
+scene.add(pond);
+const iceRing = new THREE.Mesh(new THREE.RingGeometry(24.5, 27, 48), new THREE.MeshStandardMaterial({ color: 0xccffff, emissive: 0x4488aa, transparent: true, opacity: 0.3, side: THREE.DoubleSide }));
+iceRing.rotation.x = -Math.PI/2;
+iceRing.position.y = 0.28;
+scene.add(iceRing);
+// egg mesh
+const eggGroup = new THREE.Group();
+const eggGeo = new THREE.SphereGeometry(0.45, 24, 18);
+eggGeo.scale(0.85, 1.15, 0.85);
+const eggMatObj = new THREE.MeshLambertMaterial({ color: 0xfff2cf });
+const eggMeshObj = new THREE.Mesh(eggGeo, eggMatObj);
+eggGroup.add(eggMeshObj);
+eggGroup.position.set(0, 0.65, 1.9);
+eggGroup.visible = false;
+scene.add(eggGroup);
+// trees
+for(let i=0;i<140;i++){
+  let ang = Math.random()*Math.PI*2;
+  let rad = 28 + Math.random()*95;
+  let x = Math.cos(ang)*rad, z = Math.sin(ang)*rad;
+  if(Math.abs(x)<32 && Math.abs(z)<32) continue;
+  let trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25,0.4,0.8+Math.random()*0.5,4), new THREE.MeshLambertMaterial({ color: 0xac8e68 }));
+  trunk.position.set(x,0.4,z);
+  trunk.castShadow=true;
+  let foliage = new THREE.Mesh(new THREE.ConeGeometry(0.5,0.7,5), new THREE.MeshLambertMaterial({ color: 0x76b347 }));
+  foliage.position.set(x,0.9,z);
+  scene.add(trunk); scene.add(foliage);
+}
+// --- Goose Model (optimized)---
+const gooseMesh = new THREE.Group();
+const whiteMat = new THREE.MeshLambertMaterial({ color: 0xfaf9f2 });
+const orangeMat = new THREE.MeshLambertMaterial({ color: 0xffaa55 });
+const blackMat = new THREE.MeshLambertMaterial({ color: 0x222222 });
+const bodyGeo = new THREE.SphereGeometry(0.64, 20, 16);
+bodyGeo.scale(1, 0.75, 1.4);
+const bodyPart = new THREE.Mesh(bodyGeo, whiteMat);
+bodyPart.castShadow = true;
+gooseMesh.add(bodyPart);
+const neckPivot = new THREE.Group(); neckPivot.position.set(0, 0.94, 0.52); gooseMesh.add(neckPivot);
+const neckCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.18,0.44,8), whiteMat);
+neckCyl.position.set(0,0.22,0); neckCyl.rotation.x = -0.2;
+neckPivot.add(neckCyl);
+const headPivot = new THREE.Group(); headPivot.position.set(0,0.46,0); neckPivot.add(headPivot);
+const headGeo = new THREE.SphereGeometry(0.28, 24, 16);
+headGeo.scale(0.98,0.92,1.05);
+const headMesh = new THREE.Mesh(headGeo, whiteMat);
+headMesh.castShadow = true;
+headPivot.add(headMesh);
+const beakUp = new THREE.Mesh(new THREE.BoxGeometry(0.11,0.06,0.33), orangeMat);
+beakUp.position.set(0,0.04,0.32); headPivot.add(beakUp);
+const beakDown = new THREE.Mesh(new THREE.BoxGeometry(0.1,0.045,0.27), orangeMat);
+beakDown.position.set(0,-0.03,0.28); headPivot.add(beakDown);
+[-0.19,0.19].forEach(x=>{
+  let eye = new THREE.Mesh(new THREE.SphereGeometry(0.055,16,12), new THREE.MeshLambertMaterial({ color:0xffffff }));
+  eye.position.set(x,0.08,0.19); headPivot.add(eye);
+  let pupil = new THREE.Mesh(new THREE.SphereGeometry(0.028,12,8), blackMat);
+  pupil.position.set(x*1.02,0.06,0.235); headPivot.add(pupil);
+});
+[-1,1].forEach(s=>{
+  let wing = new THREE.Mesh(new THREE.SphereGeometry(0.4,12,8), whiteMat);
+  wing.scale.set(0.45,0.55,1.1);
+  wing.position.set(s*0.68,0.68,-0.1);
+  wing.rotation.z = s*0.22;
+  gooseMesh.add(wing);
+});
+const legGroup = new THREE.Group();
+[-0.21,0.21].forEach((x,i)=>{
+  let leg = new THREE.Mesh(new THREE.CylinderGeometry(0.065,0.055,0.48,6), orangeMat);
+  leg.position.set(x,0.3,0.12);
+  leg.name = `leg${i}`;
+  legGroup.add(leg);
+  let foot = new THREE.Mesh(new THREE.BoxGeometry(0.14,0.05,0.26), orangeMat);
+  foot.position.set(x,0.09,0.21);
+  legGroup.add(foot);
+});
+gooseMesh.add(legGroup);
+gooseMesh.position.set(0, 0, 8);
+gooseMesh.castShadow = true;
+scene.add(gooseMesh);
+
+// camera orbit & movement
+let camYaw = 0, camPitch = 0.45, camDist = 12.5;
+let isDragging = false, lastX=0,lastY=0;
+canvasEl.addEventListener('mousedown',(e)=>{ isDragging=true; lastX=e.clientX; lastY=e.clientY; });
+window.addEventListener('mouseup',()=>isDragging=false);
+window.addEventListener('mousemove',(e)=>{ if(!isDragging) return; camYaw += (e.clientX-lastX)*0.005; camPitch += (e.clientY-lastY)*0.005; camPitch = Math.max(0.15, Math.min(1.0, camPitch)); lastX=e.clientX; lastY=e.clientY; });
+canvasEl.addEventListener('wheel',e=>{ camDist += e.deltaY*0.02; camDist = Math.min(24, Math.max(5, camDist)); e.preventDefault(); });
+let keys = {};
+document.addEventListener('keydown',(e)=>{ keys[e.code]=true; if(e.code==='Space' && goose.name && !goose.laid) { e.preventDefault(); honk(); } });
+document.addEventListener('keyup',(e)=>keys[e.code]=false);
+// mobile touch movement
+let touchMoveDir = {x:0,z:0};
+canvasEl.addEventListener('touchstart',(e)=>{ if(e.touches.length===1 && !goose.laid) { touchMoveDir.x = (e.touches[0].clientX/innerWidth)*2-1; touchMoveDir.z = (e.touches[0].clientY/innerHeight)*2-1; } });
+canvasEl.addEventListener('touchend',()=>{ touchMoveDir={x:0,z:0}; });
+canvasEl.addEventListener('dblclick', ()=>{ if(goose.name && !goose.laid) honk(); });
+
+let waddleAnim = 0, honkAnimIntensity = 0;
+let clock = new THREE.Clock();
+function animateGoose(){
+  requestAnimationFrame(animateGoose);
+  let dt = Math.min(clock.getDelta(), 0.033);
+  let t = performance.now()/1000;
+  if(gooseSitting){
+    sittingProgress = Math.min(1, sittingProgress + dt*0.9);
+    bodyPart.position.y = 0.64 * (1 - sittingProgress*0.48);
+    neckPivot.rotation.x = sittingProgress * 0.65;
+    if(sittingProgress>0.45){ eggGroup.visible = true; eggGroup.position.copy(gooseMesh.position); eggGroup.position.y = 0.62; eggGroup.position.z += 1.6; eggMatObj.color.setHSL(0.12,0.7,0.65+Math.sin(t*9)*0.1); }
+  } else {
+    let speed = goose.skates ? 8.2 : 5.4;
+    let forward = new THREE.Vector3(-Math.sin(camYaw),0,-Math.cos(camYaw));
+    let right = new THREE.Vector3(Math.cos(camYaw),0,-Math.sin(camYaw));
+    let move = new THREE.Vector3(0,0,0);
+    if(keys['KeyW']||keys['ArrowUp']||touchMoveDir.z<-0.3) move.add(forward);
+    if(keys['KeyS']||keys['ArrowDown']||touchMoveDir.z>0.3) move.sub(forward);
+    if(keys['KeyA']||keys['ArrowLeft']||touchMoveDir.x<-0.3) move.sub(right);
+    if(keys['KeyD']||keys['ArrowRight']||touchMoveDir.x>0.3) move.add(right);
+    if(move.length()>0){
+      move.normalize();
+      gooseMesh.position.addScaledVector(move, speed*dt);
+      gooseMesh.position.x = Math.min(115, Math.max(-115, gooseMesh.position.x));
+      gooseMesh.position.z = Math.min(115, Math.max(-115, gooseMesh.position.z));
+      let targetAngle = Math.atan2(move.x, move.z);
+      let diff = targetAngle - gooseMesh.rotation.y;
+      while(diff>Math.PI) diff-=2*Math.PI;
+      while(diff<-Math.PI) diff+=2*Math.PI;
+      gooseMesh.rotation.y += diff*0.2;
+      waddleAnim += dt*(goose.skates?6:9);
+    }
+    let moving = move.length()>0;
+    if(moving){
+      bodyPart.position.y = 0.62 + Math.sin(waddleAnim*2)*0.05;
+      bodyPart.rotation.z = Math.sin(waddleAnim)*0.07;
+      legGroup.children.forEach((c,i)=>{ if(c.name && c.name.startsWith('leg')) c.rotation.x = Math.sin(waddleAnim*2 + i*3.14)*0.28; });
+    } else {
+      bodyPart.position.y = 0.62 + Math.sin(t*2.2)*0.01;
+      legGroup.children.forEach(c=>{ if(c.name) c.rotation.x *= 0.92; });
+      bodyPart.rotation.z *= 0.94;
+    }
+    if(honkAnimIntensity>0){
+      honkAnimIntensity -= dt*2.4;
+      let honkFactor = Math.sin(honkAnimIntensity*12);
+      beakDown.rotation.x = -0.1 - honkFactor*0.4;
+      beakDown.position.y = -0.03 - honkFactor*0.05;
+    } else {
+      beakDown.rotation.x += (-0.1 - beakDown.rotation.x)*0.2;
+    }
+    headPivot.rotation.y = Math.sin(t*0.7)*0.07;
+    iceRing.rotation.z = t*0.1;
+  }
+  let targetCam = new THREE.Vector3(gooseMesh.position.x + Math.sin(camYaw)*Math.cos(camPitch)*camDist, gooseMesh.position.y+0.7+Math.sin(camPitch)*camDist, gooseMesh.position.z + Math.cos(camYaw)*Math.cos(camPitch)*camDist);
+  camera.position.lerp(targetCam, 0.1);
+  camera.lookAt(gooseMesh.position.x, gooseMesh.position.y+0.7, gooseMesh.position.z);
+  renderer.render(scene, camera);
+}
+animateGoose();
+
+// ========== SQUID GENESIS (2D) ==========
+const SHELLS=8, RINGS=8, TPR=18, TRAIL=20;
+const SHELL_HUES = [0,28,55,100,165,210,280,320];
+const SHELL_FREQS = [261.63,293.66,329.63,349.23,392,440,493.88,523.25];
+function shellR(s){ return 38 + s*54; }
+let squidAnimFrame = null;
+function startSquidGenesis(gooseName, gooseGravity){
+  const canvasSq = document.getElementById('squidCanvas');
+  const ctx = canvasSq.getContext('2d');
+  let width = canvasSq.clientWidth, height = canvasSq.clientHeight;
+  function resizeSquid(){
+    const rect = canvasSq.parentElement.getBoundingClientRect();
+    canvasSq.width = rect.width; canvasSq.height = rect.height;
+  }
+  resizeSquid(); window.addEventListener('resize', resizeSquid);
+  let cam = { az: 0.4, el: 0.35, dist: 880, fov: 520 };
+  let tiles = [];
+  for(let s=0;s<SHELLS;s++) for(let r=0;r<RINGS;r++) for(let i=0;i<TPR;i++)
+    tiles.push({s,r,i,spin:Math.random()>0.5?1:-1, dLon:0,dLat:0, vLon:0,vLat:0, born:false, alpha:0, trail:[], toroDir:Math.random()>0.5?1:-1 });
+  let frame=0, lastTime=0, hatchCount=0;
+  function worldPos(tile, frameVal){
+    let rad = shellR(tile.s);
+    let lat = ((tile.r/RINGS)-0.5)*Math.PI + tile.dLat;
+    let lon = (tile.i/TPR)*Math.PI*2 + tile.dLon;
+    let x = rad * Math.cos(lat)*Math.cos(lon), y = rad*Math.sin(lat), z = rad*Math.cos(lat)*Math.sin(lon);
+    let warp = Math.sin(frameVal*1.7 + rad*0.07)*0.24 * Math.exp(-rad*0.01);
+    x += warp*Math.cos(lon); y += warp*0.7; z += warp*Math.sin(lon);
+    return {x,y,z};
+  }
+  function project(x,y,z){
+    let rotX = x*Math.cos(cam.az)+z*Math.sin(cam.az);
+    let rotZ = -x*Math.sin(cam.az)+z*Math.cos(cam.az);
+    let rotY = y*Math.cos(cam.el) - rotZ*Math.sin(cam.el);
+    let dz = y*Math.sin(cam.el) + rotZ*Math.cos(cam.el) + cam.dist;
+    if(dz<0.3) return null;
+    let sc = cam.fov/dz;
+    return { px: canvasSq.width/2 + rotX*sc, py: canvasSq.height/2 - rotY*sc, depth: dz };
+  }
+  function step(){
+    if(!document.getElementById('squidLayer') || document.getElementById('squidLayer').style.opacity !== '1') return;
+    let now = Date.now();
+    let delta = Math.min(0.033, (now - lastTime)/1000);
+    lastTime = now;
+    frame += delta*0.9;
+    let bornTiles = tiles.filter(t=>t.born);
+    for(let t of bornTiles){
+      let nb = [];
+      let idx = t.i;
+      let up = tiles.find(tt=>tt.s===t.s && tt.r=== (t.r+1)%RINGS && tt.i===idx);
+      let down = tiles.find(tt=>tt.s===t.s && tt.r=== (t.r-1+RINGS)%RINGS && tt.i===idx);
+      let left = tiles.find(tt=>tt.s===t.s && tt.r===t.r && tt.i=== (idx-1+TPR)%TPR);
+      let right = tiles.find(tt=>tt.s===t.s && tt.r===t.r && tt.i=== (idx+1)%TPR);
+      if(up && up.born) nb.push(up); if(down && down.born) nb.push(down); if(left && left.born) nb.push(left); if(right && right.born) nb.push(right);
+      let dE = nb.reduce((a,n)=>a + (n.spin===t.spin?0.7:-0.5), 0);
+      if(dE < 0 || Math.random() < Math.exp(-dE/1.9)) t.spin *= -1;
+      let dLon = (right&&right.born? (right.spin-t.spin)*0.006:0);
+      let dLat = (up&&up.born? (up.spin-t.spin)*0.005:0);
+      t.vLon = (t.vLon+dLon)*0.9; t.vLat = (t.vLat+dLat)*0.91;
+      t.dLon += t.vLon; t.dLat += t.vLat;
+      let pos = worldPos(t, frame);
+      let proj = project(pos.x, pos.y, pos.z);
+      if(proj) { t.trail.push({px:proj.px, py:proj.py}); if(t.trail.length>TRAIL) t.trail.shift(); }
+      if(t.s===0 && Math.abs(t.dLat)<0.03 && Math.random()<0.006) hatchCount++;
+    }
+    if(hatchCount>28 && bornTiles.length<SHELLS*RINGS*TPR*0.3){
+      let unborn = tiles.filter(t=>!t.born);
+      if(unborn.length) { unborn[0].born=true; unborn[0].alpha=0.01; playToneSquid(unborn[0].s,0.2); }
+    }
+    tiles.forEach(t=>{ if(t.born) t.alpha = Math.min(1, t.alpha+0.02); });
+  }
+  function playToneSquid(shell, vol=0.12){
+    try{
+      let ac = getAudioContext();
+      let o=ac.createOscillator(), g=ac.createGain();
+      o.type = 'sine'; o.frequency.value = SHELL_FREQS[shell%SHELL_FREQS.length];
+      g.gain.setValueAtTime(vol, ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime+0.35);
+      o.connect(g); g.connect(ac.destination);
+      o.start(); o.stop(ac.currentTime+0.4);
+    }catch(e){}
+  }
+  let dragActive=false, dragX=0,dragY=0;
+  canvasSq.addEventListener('mousedown',(e)=>{ dragActive=true; dragX=e.clientX; dragY=e.clientY; });
+  window.addEventListener('mouseup',()=>dragActive=false);
+  window.addEventListener('mousemove',(e)=>{ if(dragActive){ cam.az += (e.clientX-dragX)*0.008; cam.el += (e.clientY-dragY)*0.008; cam.el = Math.min(1.2, Math.max(-0.2,cam.el)); dragX=e.clientX; dragY=e.clientY; } });
+  canvasSq.addEventListener('wheel',(e)=>{ cam.dist += e.deltaY*1.2; cam.dist = Math.min(1900, Math.max(550, cam.dist)); e.preventDefault(); });
+  function draw(){
+    if(!canvasSq || canvasSq.width===0) return;
+    ctx.clearRect(0,0,canvasSq.width,canvasSq.height);
+    let bg = ctx.createLinearGradient(0,0,canvasSq.width,canvasSq.height);
+    bg.addColorStop(0,'#010007'); bg.addColorStop(1,'#0a031a');
+    ctx.fillStyle=bg; ctx.fillRect(0,0,canvasSq.width,canvasSq.height);
+    for(let s=0;s<SHELLS;s++){
+      let rad=shellR(s);
+      let pts=[];
+      for(let ang=0;ang<=40;ang++){
+        let a=(ang/40)*Math.PI*2;
+        let pos=project(rad*Math.cos(a), 0, rad*Math.sin(a));
+        if(pos) pts.push(pos);
+      }
+      if(pts.length){ ctx.beginPath(); ctx.moveTo(pts[0].px,pts[0].py); pts.forEach(p=>ctx.lineTo(p.px,p.py)); ctx.strokeStyle=`rgba(100,180,255,0.1)`; ctx.stroke(); }
+    }
+    tiles.filter(t=>t.born).forEach(t=>{
+      let pos = project(worldPos(t,frame).x, worldPos(t,frame).y, worldPos(t,frame).z);
+      if(!pos) return;
+      let hue = SHELL_HUES[t.s%SHELL_HUES.length];
+      let size = 2.5 + pos.depth*0.007;
+      ctx.save(); ctx.globalAlpha = t.alpha*0.9;
+      ctx.shadowBlur = 6; ctx.shadowColor = `hsla(${hue},80%,60%,0.4)`;
+      ctx.fillStyle = t.spin===1 ? `hsl(${hue},70%,58%)` : `hsl(${hue},40%,38%)`;
+      ctx.beginPath(); ctx.rect(pos.px-size/2, pos.py-size*0.8, size, size*1.6);
+      ctx.fill();
+      ctx.beginPath(); ctx.arc(pos.px, pos.py, size*0.45, 0, Math.PI*2);
+      ctx.fillStyle = `rgba(255,240,180,0.6)`;
+      ctx.fill();
+      ctx.restore();
+      if(t.trail.length>1){
+        ctx.beginPath(); ctx.moveTo(t.trail[0].px, t.trail[0].py);
+        for(let k=1;k<t.trail.length;k++) ctx.lineTo(t.trail[k].px, t.trail[k].py);
+        ctx.strokeStyle = `hsla(${hue},70%,55%,0.2)`;
+        ctx.lineWidth = 0.9; ctx.stroke();
+      }
+    });
+    ctx.fillStyle = 'rgba(255,230,150,0.8)';
+    ctx.font = 'bold 15px monospace';
+    ctx.fillText(`🪿 ${gooseName}  ·  g=${gooseGravity.toFixed(2)}  ·  genesis.squid`, 18, canvasSq.height-22);
+  }
+  function loop(){
+    if(document.getElementById('squidLayer').style.opacity !== '1') return;
+    step();
+    draw();
+    requestAnimationFrame(loop);
+  }
+  loop();
+}
+// unlock audio on any tap
+function unlockAudio(){ if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); }
+document.body.addEventListener('click', unlockAudio, {once:true});
+document.getElementById('nameBtn').onclick = ()=>{
+  let val = document.getElementById('nameInput').value.trim();
+  if(!val) return;
+  nameGoose(val);
+  document.getElementById('namePrompt').style.display = 'none';
+  if(audioCtx) audioCtx.resume();
+};
+window.addEventListener('resize',()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+document.getElementById('honkBtn').onclick = ()=>{ if(goose.name && !goose.laid) honk(); };
+</script>
+</body>
+</html>

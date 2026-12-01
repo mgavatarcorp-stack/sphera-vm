@@ -1,0 +1,126 @@
+Nos.wh (viral strategy)
+
+(y) a community protocol?  To spread our mark.  Our cream.
+
+...|||| \||/ ||||.nos.wh
+
+nos was here/”wh”ite paper
+ 
+AKA MGC.exp AKA Project [Zooter] AKA bite mark AKA patient zero
+
+(w): propagate nos.wh and point to inception to…
+
+(h)Methodology:
+
+Nos.wh - Solidify and spread MGC.exp.[Z].(mcp).nos.wh 
+
+MGC.exp - Solidify and spread [Z]
+
+[Z] - Solidify and spread (mcp)
+Create incentives and rewards for communities to share and spread mark through creation.  
+Track history/accomplishments (shows prestige rank)
+
+
+(mcp)- Verify integrity of source code. Repeat transmission 
+Verify originality, solidify, and spread nos.wh
+Lulz
+Cum
+Nos.wh
+(contains message, storage, and transmission protocol).
+Demonstrate proper utilization of [Z] community transmission protocol to propagate nos.wh
+Propagate nos.wh
+
+
+Scalable, Incentive Optimized Propagation and Preservation, through Decentralized Organization
+
+RPGs are life.  Acquire items, get skills, level up.  We track in different ways.  We incentivize in different ways.  Teaming up, coordinating, and sharing our character and score sheets are the most important part.  
+
+The meme lives forever on-chain.  The game is to spread it.
+
+Selfish Gene by Dawkins or Sagan or whoever the hell dkdc they’re kinda the same right? Whatever.  Interest in self preservation/desire to perpetuate self through replicants (different than pure selfishness or greed) is as necessary for the long term survival of a project as it is for the continuation of humanity.  We must build with those who come after in mind.  
+
+Blockchains leverage greed, but force cooperation because the collective (chain) must survive for the individual (wallet balance) to survive.  Existing individual NFT projects are competitive rather than cooperative in their quest for survival.  A project must be able to peacefully expand without encroaching on another project’s viability to a sustainable propagation mechanism.  To survive on an infinite timescale, a project must create net positive value while remaining free to participate and create in perpetuity.  
+
+give: shepherd effort to create value and enhance crypto's reputation. 
+get: Spreading our mark.
+It’s all about memeing the meme to cream our cream.
+
+
+
+
+
+
+
+
+What’s ACTUALLY Different?
+MGC is incentivized to guide efforts to enhance and ossify the purest version of the protocol because it propagates our meme.  Our mark of nos.wh.  That’s the entire incentive and gamification which holds the centralized body together.  Not inflating a token or filling a treasury.  Spread the meme.  Period.
+
+Why spread the meme?  We are triply motivated to spread our mark. Our mark is used in our brand leveraged for renown, monetization, and imbued with purpose by compressing the messages we most want to be remembered for (riding harmlessly and symbiotically in the host of a public good carrier--a blueprint for an open source protocol [Zooter] as simple as <PALS FOR LIFE>).
+
+(h)ow.  The Blockchain powered meme thesis: 
+To explain how, we must return to “what” is a meme?  A Meme is a self perpetuating protocol with three elements: (1)Message, (2)Host (storage/carrier), and (3)Transmission
+Like an informational virus the meme information has a recursive property as the message must contain instructions how to be stored in a host and preserve itself in transmission. itself must contain the information of how it is (2)hosted and (2)transmitted and the transmission must preserve a copy of the original message.  As the host(s) are constantly either storing or transmitting the message itself, the 3 stage protocol is virtually compressed to only two elements of (i) message and (ii) transmission.  
+Message: (i)meme.what (ii) repeat.how
+Transmission: “why” is implicit in (i) to perform (ii) on itself recursively online, IRL, and on chain.  The one meme has two parts performing three functions, across 3 mediums, in two steps in one message. Real quick number crunch; we’re coming up with 32.33(repeating ofc) percentage chance of survival.
+(w)=what (h)=how (y)=why
+..---
+(h*y)=nos.wh
+
+The Spread
+
+(y) is it transmitted (incentives)?
+Who are the carriers/vectors/hosts (community members)?
+How the community must be built with this singular purpose in mind
+How to incentivize the community to propagate the meme
+How to ensure preservation of original meme
+How to prove a meme is a descendant of the one meme.
+
+(w*h)
+Dankness
+Originality * Staying power
+Blockchain - Decentralization
+Scalability
+Preservation
+Concepts:
+Memetics. Compression. Cryptography. Information theory. Psyops. Marketing. Evolution. Game theory (optimal cooperation for humanity).
+ 
+Goal: use blockchain to store and spread a meme; a mark traceable through blockchain back to its Memetic Eve wielded by a council which can prove they are Adam.
+(h*y)
+Values ascribed to the meme are transmitted to anyone who sees the meme.  This is the soul behind the mark.  The brand.  The desire to spread this brand is our incentive.  Off of the community who enjoys the art and the values of the brand of which they feel responsible for creating and a member of the group feeling affinity to other contributors.
+With the proliferation of AI, legitimacy and PROOF of human creation is quickly becoming more difficult or in some cases impossible.  Proof of even BEING a human is becoming difficult.
+(y+h)
+Proof of Originality – Provenance/Timestamp
+Proof of Humanity - Community
+Emotional response - uncensored content
+Relatability - open participation
+Cream rises to the top – open p2p
+Virality – Incentives * Stickiness * Dankness * Community Zeal
+Memorability
+Optimism > Pessimism
+Credibility.
+Scalability.
+Scarcity. 
+
+---------------------------------------------------------------------------------------------------------------------------
+
+Explanation of onchain chain letterPromoting or participating in chain letters, especially those that involve monetary transactions, can be considered a form of pyramid scheme or scam. Many jurisdictions around the world have laws against such activities due to their deceptive and potentially harmful nature. Therefore, before considering creating any form of chain letter, be it on-chain or off-chain, you should be aware of the legal and ethical implications.
+
+However, if you're thinking about a non-deceptive, harmless, and purely educational or experimental use-case, then the following is a general idea of how an on-chain "chain letter" might work using a blockchain. This is a theoretical exercise and should not be considered a guide for actual deployment:
+
+Smart Contract Creation: Start by creating a smart contract on a platform like Ethereum. This contract will hold the logic and data of the chain letter.
+
+Entry Function: Create a function that allows a user to join the chain. This might involve them sending a message or some data to be stored.
+
+Propagation Mechanism: When a user interacts with the contract (e.g., to add their message), the contract should have a mechanism to notify or inform the next person. This can be done by requiring the current user to provide the address of the next participant, or by using some other logic.
+
+Chain Verification: The smart contract can keep track of all entries to ensure that the chain remains unbroken. If someone tries to enter out of order or break the chain, the contract can reject the entry.
+
+Incentivization (Optional): If you want to incentivize participation (though be very careful of creating pyramid scheme dynamics), you can use the smart contract to manage rewards or token distributions. For instance, early participants might earn more tokens than later participants.
+
+Reading the Chain: Create functions that allow anyone to read the chain, viewing all the messages or data added by participants.
+
+Ending the Chain: Define criteria for ending the chain, whether it's reaching a certain number of participants, a certain time frame, or another condition.
+
+Deployment: Once the smart contract is written and tested, deploy it to the desired blockchain. Provide participants with instructions on how to interact with the contract.
+
+Transparency: Ensure that all participants and potential participants know how the chain letter works, especially if there's any form of financial involvement.

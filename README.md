@@ -26,6 +26,8 @@ Primary working area:
 - `active/modules/spherai/`
   - Canonical Spherai interface surface
   - Primary entry point: `active/modules/spherai/spherai.kernel.html`
+  - Shared state/event audio layer: `active/modules/spherai/sphera.audio.rig.js`
+  - Cross-chain instrument primitives: `active/modules/spherai/chain-primitives/`
 - `active/modules/kernel/`
   - Kernel and lower-level visualization work
   - Includes `active/modules/kernel/field.weaving.prototype.html`

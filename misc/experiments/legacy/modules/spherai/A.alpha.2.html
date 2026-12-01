@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A.alpha.2 - Paper Field</title>
+<style>
+  :root {
+    --paper: #fcfbf7;
+    --paper-2: #f4f1e8;
+    --ink: #132235;
+    --muted: #6c7884;
+    --line: #ddd6c8;
+    --accent: #355c8c;
+    --accent-2: #c57b57;
+    --good: #2f7d62;
+    --panel: #fffdf8;
+    --shadow: 0 18px 45px rgba(19, 34, 53, 0.08);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background:
+      radial-gradient(circle at top, rgba(53, 92, 140, 0.08), transparent 30%),
+      linear-gradient(180deg, #fffefb, #f7f2e7);
+    color: var(--ink);
+    font-family: Georgia, "Times New Roman", serif;
+  }
+
+  .shell {
+    max-width: 1520px;
+    margin: 0 auto;
+    padding: 22px;
+  }
+
+  .hero {
+    display: flex;
+    justify-content: space-between;
+    gap: 24px;
+    align-items: end;
+    margin-bottom: 16px;
+  }
+
+  .hero h1 {
+    margin: 0 0 8px;
+    font-size: clamp(34px, 5vw, 56px);
+    line-height: 0.92;
+    letter-spacing: -1.5px;
+  }
+
+  .hero p {
+    margin: 0;
+    max-width: 860px;
+    color: var(--muted);
+    font-size: 16px;
+    line-height: 1.5;
+  }
+
+  .kicker {
+    display: inline-block;
+    margin-bottom: 10px;
+    padding: 7px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    color: var(--accent);
+    background: rgba(53, 92, 140, 0.06);
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 11px;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 356px;
+    gap: 18px;
+    align-items: start;
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+
+  .panel-head {
+    padding: 16px 18px;
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(53, 92, 140, 0.03), rgba(255, 255, 255, 0));
+  }
+
+  .panel-head h2,
+  .section h3 {
+    margin: 0 0 6px;
+    font-size: 12px;
+    letter-spacing: 1.15px;
+    text-transform: uppercase;
+    font-family: Consolas, "Courier New", monospace;
+    color: var(--accent);
+  }
+
+  .panel-head p,
+  .section p,
+  .tiny {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.45;
+    font-family: Consolas, "Courier New", monospace;
+  }
+
+  .canvas-wrap {
+    padding: 16px;
+  }
+
+  #main {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    display: block;
+    border-radius: 18px;
+    border: 1px solid var(--line);
+    background: var(--paper);
+  }
+
+  .footer-bar {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 12px;
+    flex-wrap: wrap;
+    color: var(--muted);
+    font-size: 12px;
+    font-family: Consolas, "Courier New", monospace;
+  }
+
+  .sidebar {
+    display: grid;
+    gap: 14px;
+  }
+
+  .section {
+    padding: 16px 18px;
+    border-top: 1px solid var(--line);
+  }
+
+  .section:first-child {
+    border-top: 0;
+  }
+
+  .button-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  button {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 11px 12px;
+    background: #fff;
+    color: var(--ink);
+    cursor: pointer;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    transition: transform 120ms ease, border-color 120ms ease, background 120ms ease;
+  }
+
+  button:hover {
+    transform: translateY(-1px);
+    border-color: rgba(53, 92, 140, 0.4);
+    background: rgba(53, 92, 140, 0.04);
+  }
+
+  button.primary {
+    background: linear-gradient(180deg, rgba(53, 92, 140, 0.10), rgba(53, 92, 140, 0.05));
+    border-color: rgba(53, 92, 140, 0.25);
+  }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .stat {
+    padding: 10px 11px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: rgba(53, 92, 140, 0.03);
+  }
+
+  .stat-label {
+    color: var(--muted);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    font-family: Consolas, "Courier New", monospace;
+  }
+
+  .stat-value {
+    margin-top: 6px;
+    font-size: 22px;
+    line-height: 1;
+  }
+
+  .control {
+    margin-top: 10px;
+  }
+
+  .control:first-of-type {
+    margin-top: 0;
+  }
+
+  .control-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 5px;
+    color: var(--muted);
+    font-size: 12px;
+    font-family: Consolas, "Courier New", monospace;
+  }
+
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+  }
+
+  .checklist {
+    display: grid;
+    gap: 8px;
+  }
+
+  .check-item {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: center;
+    padding: 10px 11px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.7);
+    font-family: Consolas, "Courier New", monospace;
+  }
+
+  .check-copy {
+    min-width: 0;
+  }
+
+  .check-copy strong {
+    display: block;
+    margin-bottom: 3px;
+    font-size: 12px;
+    color: var(--ink);
+  }
+
+  .check-copy span {
+    display: block;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.35;
+  }
+
+  .roadmap .check-item {
+    opacity: 0.78;
+  }
+
+  .roadmap input {
+    pointer-events: none;
+  }
+
+  .signature-panel {
+    display: grid;
+    gap: 10px;
+  }
+
+  #signatureCanvas {
+    width: 100%;
+    height: 120px;
+    display: block;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: var(--paper);
+  }
+
+  .tag {
+    display: inline-block;
+    padding: 3px 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(47, 125, 98, 0.18);
+    color: var(--good);
+    background: rgba(47, 125, 98, 0.06);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    font-family: Consolas, "Courier New", monospace;
+  }
+
+  @media (max-width: 1180px) {
+    .layout {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <section class="hero">
+    <div>
+      <div class="kicker">A.alpha.2 / paper field</div>
+      <h1>Less nausea, more signal.</h1>
+      <p>This build keeps the smoothness from <code>A.alpha.1</code> but calms it down: particles arrive one at a time, the world starts as white paper, trails slowly shade the field, and pausing becomes part of the composition instead of a dead stop.</p>
+    </div>
+  </section>
+
+  <div class="layout">
+    <main class="panel">
+      <div class="panel-head">
+        <h2>Field View</h2>
+        <p>Pause any time, adjust parameters, step a single frame, and resume. When paused, this build can derive a soft one-shot audio signature and a companion visual shape from the current state.</p>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="main" width="920" height="920"></canvas>
+        <div class="footer-bar">
+          <div id="statusLine">status: running / spawn: gradual / background: paper</div>
+          <div id="signatureLine">signature: waiting for pause</div>
+        </div>
+      </div>
+    </main>
+
+    <aside class="sidebar">
+      <section class="panel">
+        <div class="section">
+          <h3>Transport</h3>
+          <div class="button-row">
+            <button id="toggleRun" class="primary">Pause</button>
+            <button id="stepFrame">Step</button>
+            <button id="seedOne">Seed One</button>
+            <button id="resetField">Reset</button>
+            <button id="clearInk">Clear Ink</button>
+            <button id="playSignature">Replay Signature</button>
+          </div>
+        </div>
+
+        <div class="section">
+          <h3>Build Stats</h3>
+          <div class="stats">
+            <div class="stat">
+              <div class="stat-label">Particles</div>
+              <div class="stat-value" id="particlesValue">0</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">Shade</div>
+              <div class="stat-value" id="shadeValue">0%</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">State</div>
+              <div class="stat-value" id="stateValue">Run</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">Avg Speed</div>
+              <div class="stat-value" id="speedValue">0.00</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section signature-panel">
+          <div>
+            <h3>Paused Signature</h3>
+            <p>A low-volume one-shot gesture generated from the current field. It only triggers on pause or manual replay.</p>
+          </div>
+          <canvas id="signatureCanvas" width="320" height="120"></canvas>
+          <div class="tiny" id="signatureMeta">No signature yet. Pause the field after it has had time to grow.</div>
+        </div>
+
+        <div class="section">
+          <h3>Parameters</h3>
+          <div class="control">
+            <div class="control-top"><span>Max particles</span><span id="maxParticlesOut">140</span></div>
+            <input id="maxParticles" type="range" min="24" max="280" step="1" value="140">
+          </div>
+          <div class="control">
+            <div class="control-top"><span>Spawn every (ms)</span><span id="spawnEveryOut">110</span></div>
+            <input id="spawnEvery" type="range" min="20" max="900" step="5" value="110">
+          </div>
+          <div class="control">
+            <div class="control-top"><span>Orbit strength</span><span id="orbitStrengthOut">0.44</span></div>
+            <input id="orbitStrength" type="range" min="0.02" max="1.20" step="0.01" value="0.44">
+          </div>
+          <div class="control">
+            <div class="control-top"><span>Radial wave</span><span id="radialWaveOut">0.31</span></div>
+            <input id="radialWave" type="range" min="0.00" max="0.90" step="0.01" value="0.31">
+          </div>
+          <div class="control">
+            <div class="control-top"><span>Field curl</span><span id="fieldCurlOut">0.14</span></div>
+            <input id="fieldCurl" type="range" min="0.00" max="0.70" step="0.01" value="0.14">
+          </div>
+          <div class="control">
+            <div class="control-top"><span>Drag</span><span id="dragOut">0.967</span></div>
+            <input id="drag" type="range" min="0.900" max="0.995" step="0.001" value="0.967">
+          </div>
+          <div class="control">
+            <div class="control-top"><span>Trail fade</span><span id="trailFadeOut">0.028</span></div>
+            <input id="trailFade" type="range" min="0.002" max="0.090" step="0.001" value="0.028">
+          </div>
+        </div>
+
+        <div class="section">
+          <h3>Implemented Toggles</h3>
+          <div class="checklist">
+            <label class="check-item">
+              <div class="check-copy">
+                <strong>Gradual spawn</strong>
+                <span>Seed particles one at a time instead of flooding the page.</span>
+              </div>
+              <input id="flagGradualSpawn" type="checkbox" checked>
+            </label>
+            <label class="check-item">
+              <div class="check-copy">
+                <strong>Trail shading</strong>
+                <span>Let the page darken through accumulated traces.</span>
+              </div>
+              <input id="flagTrailShading" type="checkbox" checked>
+            </label>
+            <label class="check-item">
+              <div class="check-copy">
+                <strong>Paper background</strong>
+                <span>Warm white base instead of a dark field.</span>
+              </div>
+              <input id="flagPaperBackground" type="checkbox" checked>
+            </label>
+            <label class="check-item">
+              <div class="check-copy">
+                <strong>Soft audio</strong>
+                <span>Keep signature playback quiet and short.</span>
+              </div>
+              <input id="flagSoftAudio" type="checkbox" checked>
+            </label>
+            <label class="check-item">
+              <div class="check-copy">
+                <strong>Pause signature</strong>
+                <span>Generate a shape plus one-shot audio when the field freezes.</span>
+              </div>
+              <input id="flagPauseSignature" type="checkbox" checked>
+            </label>
+            <label class="check-item">
+              <div class="check-copy">
+                <strong>Show particle heads</strong>
+                <span>Keep the current live tips visible over the ink.</span>
+              </div>
+              <input id="flagShowHeads" type="checkbox" checked>
+            </label>
+          </div>
+        </div>
+
+        <div class="section roadmap">
+          <h3>Roadmap</h3>
+          <div class="checklist">
+            <label class="check-item">
+              <div class="check-copy">
+                <strong>Freeze-frame exporter</strong>
+                <span>Save the current paper state as an image or print-ready plate.</span>
+              </div>
+              <input type="checkbox" disabled>
+            </label>
+            <label class="check-item">
+              <div class="check-copy">
+                <strong>Parameter checkpoints</strong>
+                <span>Store named build states and recall them later.</span>
+              </div>
+              <input type="checkbox" disabled>
+            </label>
+            <label class="check-item">
+              <div class="check-copy">
+                <strong>Mode families</strong>
+                <span>Curated motion presets instead of only free sliders.</span>
+              </div>
+              <input type="checkbox" disabled>
+            </label>
+            <label class="check-item">
+              <div class="check-copy">
+                <strong>Pause-time sculpture audio</strong>
+                <span>Turn the signature shape into a richer but still restrained sound object.</span>
+              </div>
+              <input type="checkbox" disabled>
+            </label>
+          </div>
+          <div style="margin-top:10px;"><span class="tag">still alpha</span></div>
+        </div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<script>
+const mainCanvas = document.getElementById("main");
+const ctx = mainCanvas.getContext("2d");
+const signatureCanvas = document.getElementById("signatureCanvas");
+const sigCtx = signatureCanvas.getContext("2d");
+
+const inkCanvas = document.createElement("canvas");
+inkCanvas.width = mainCanvas.width;
+inkCanvas.height = mainCanvas.height;
+const inkCtx = inkCanvas.getContext("2d");
+
+const center = { x: mainCanvas.width / 2, y: mainCanvas.height / 2 };
+const safeRadius = Math.min(mainCanvas.width, mainCanvas.height) * 0.43;
+
+const params = {
+  maxParticles: 140,
+  spawnEvery: 110,
+  orbitStrength: 0.44,
+  radialWave: 0.31,
+  fieldCurl: 0.14,
+  drag: 0.967,
+  trailFade: 0.028,
+};
+
+const flags = {
+  gradualSpawn: true,
+  trailShading: true,
+  paperBackground: true,
+  softAudio: true,
+  pauseSignature: true,
+  showHeads: true,
+};
+
+const app = {
+  running: true,
+  stepRequested: false,
+  clock: 0,
+  particles: [],
+  spawnTimer: 0,
+  lastTime: 0,
+  shadeScore: 0,
+  signaturePoints: [],
+  signatureSummary: null,
+};
+
+let audioCtx = null;
+
+function ensureAudio() {
+  if (!audioCtx) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    audioCtx = new Ctx();
+  }
+  return audioCtx;
+}
+
+function backgroundColor(alpha) {
+  if (flags.paperBackground) return `rgba(252, 251, 247, ${alpha})`;
+  return `rgba(10, 16, 24, ${alpha})`;
+}
+
+function resetInk() {
+  inkCtx.clearRect(0, 0, inkCanvas.width, inkCanvas.height);
+}
+
+function respawnParticle(particle) {
+  const angle = Math.random() * Math.PI * 2;
+  const radius = Math.random() * 14;
+  const x = center.x + Math.cos(angle) * radius;
+  const y = center.y + Math.sin(angle) * radius;
+  const tangential = angle + Math.PI / 2 + (Math.random() - 0.5) * 0.7;
+  const speed = 0.55 + Math.random() * 1.05;
+  particle.x = x;
+  particle.y = y;
+  particle.px = x;
+  particle.py = y;
+  particle.vx = Math.cos(tangential) * speed;
+  particle.vy = Math.sin(tangential) * speed;
+  particle.seed = Math.random() * 9999;
+  particle.life = 0;
+  particle.ink = 0.08 + Math.random() * 0.18;
+  particle.width = 0.7 + Math.random() * 1.5;
+  particle.hue = 210 + Math.random() * 26;
+}
+
+function spawnParticle() {
+  if (app.particles.length >= params.maxParticles) return;
+  const particle = {};
+  respawnParticle(particle);
+  app.particles.push(particle);
+}
+
+function seedBurst() {
+  spawnParticle();
+  updateUi();
+}
+
+function resetField() {
+  app.particles = [];
+  app.spawnTimer = 0;
+  app.shadeScore = 0;
+  app.signaturePoints = [];
+  app.signatureSummary = null;
+  resetInk();
+  drawSignature();
+  updateUi();
+}
+
+function clearInkOnly() {
+  app.shadeScore = 0;
+  resetInk();
+  updateUi();
+}
+
+function drawPaperBase() {
+  ctx.fillStyle = flags.paperBackground ? "#fcfbf7" : "#081019";
+  ctx.fillRect(0, 0, mainCanvas.width, mainCanvas.height);
+
+  ctx.save();
+  ctx.strokeStyle = flags.paperBackground ? "rgba(19, 34, 53, 0.06)" : "rgba(255,255,255,0.06)";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(36, 36, mainCanvas.width - 72, mainCanvas.height - 72);
+
+  ctx.beginPath();
+  ctx.arc(center.x, center.y, safeRadius, 0, Math.PI * 2);
+  ctx.strokeStyle = flags.paperBackground ? "rgba(53, 92, 140, 0.08)" : "rgba(121, 180, 255, 0.10)";
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(center.x, 60);
+  ctx.lineTo(center.x, mainCanvas.height - 60);
+  ctx.moveTo(60, center.y);
+  ctx.lineTo(mainCanvas.width - 60, center.y);
+  ctx.strokeStyle = flags.paperBackground ? "rgba(19, 34, 53, 0.035)" : "rgba(255,255,255,0.035)";
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawParticleTrail(particle, speed) {
+  const inkAlpha = Math.min(0.34, particle.ink + speed * 0.03);
+  const inkLightness = flags.paperBackground ? 18 + speed * 12 : 72 - speed * 10;
+  const stroke = flags.paperBackground
+    ? `hsla(${particle.hue}, 34%, ${inkLightness}%, ${inkAlpha})`
+    : `hsla(${particle.hue}, 60%, ${inkLightness}%, ${inkAlpha * 0.7})`;
+
+  inkCtx.beginPath();
+  inkCtx.moveTo(particle.px, particle.py);
+  inkCtx.lineTo(particle.x, particle.y);
+  inkCtx.strokeStyle = stroke;
+  inkCtx.lineWidth = particle.width;
+  inkCtx.lineCap = "round";
+  inkCtx.stroke();
+
+  app.shadeScore = Math.min(100, app.shadeScore + speed * 0.055);
+}
+
+function updateField(dt) {
+  if (flags.trailShading) {
+    inkCtx.fillStyle = backgroundColor(params.trailFade);
+    inkCtx.fillRect(0, 0, inkCanvas.width, inkCanvas.height);
+    app.shadeScore *= 0.999;
+  } else {
+    resetInk();
+    app.shadeScore *= 0.94;
+  }
+
+  if (flags.gradualSpawn) {
+    app.spawnTimer += dt;
+    if (app.spawnTimer >= params.spawnEvery && app.particles.length < params.maxParticles) {
+      app.spawnTimer = 0;
+      spawnParticle();
+    }
+  } else {
+    while (app.particles.length < params.maxParticles) spawnParticle();
+  }
+
+  const timeFactor = app.clock * 0.001;
+
+  for (const particle of app.particles) {
+    const dx = particle.x - center.x;
+    const dy = particle.y - center.y;
+    const dist = Math.max(1, Math.hypot(dx, dy));
+    const nx = dx / dist;
+    const ny = dy / dist;
+    const tx = -ny;
+    const ty = nx;
+
+    const ringWave = Math.sin(dist * 0.018 - timeFactor * 1.45 + particle.seed * 0.01);
+    const angleWave = Math.cos(Math.atan2(dy, dx) * 3.2 + timeFactor * 0.9 + particle.seed * 0.004);
+    const curl = Math.sin((particle.y * 0.008) + particle.seed * 0.01 + timeFactor * 0.6) *
+                 Math.cos((particle.x * 0.008) - particle.seed * 0.008 - timeFactor * 0.45);
+
+    let ax = tx * (params.orbitStrength * 0.06 + angleWave * 0.012);
+    let ay = ty * (params.orbitStrength * 0.06 + angleWave * 0.012);
+
+    ax += nx * ringWave * params.radialWave * 0.04;
+    ay += ny * ringWave * params.radialWave * 0.04;
+
+    ax += curl * params.fieldCurl * 0.06;
+    ay -= curl * params.fieldCurl * 0.06;
+
+    if (dist > safeRadius) {
+      ax -= nx * 0.18;
+      ay -= ny * 0.18;
+    }
+
+    particle.vx = (particle.vx + ax * dt) * params.drag;
+    particle.vy = (particle.vy + ay * dt) * params.drag;
+
+    particle.px = particle.x;
+    particle.py = particle.y;
+    particle.x += particle.vx * dt * 0.045;
+    particle.y += particle.vy * dt * 0.045;
+    particle.life += dt;
+
+    const speed = Math.hypot(particle.vx, particle.vy);
+    drawParticleTrail(particle, speed);
+
+    const nowDist = Math.hypot(particle.x - center.x, particle.y - center.y);
+    if (nowDist > safeRadius * 1.1 || particle.life > 32000) {
+      respawnParticle(particle);
+    }
+  }
+}
+
+function renderField() {
+  drawPaperBase();
+  ctx.drawImage(inkCanvas, 0, 0);
+
+  if (flags.showHeads) {
+    for (const particle of app.particles) {
+      ctx.beginPath();
+      ctx.arc(particle.x, particle.y, Math.max(1.2, particle.width * 0.9), 0, Math.PI * 2);
+      ctx.fillStyle = flags.paperBackground
+        ? `hsla(${particle.hue}, 40%, 22%, 0.68)`
+        : `hsla(${particle.hue}, 70%, 75%, 0.78)`;
+      ctx.fill();
+    }
+  }
+
+  ctx.fillStyle = flags.paperBackground ? "rgba(19, 34, 53, 0.28)" : "rgba(255,255,255,0.28)";
+  ctx.font = "12px Consolas, monospace";
+  ctx.fillText("A.alpha.2 / paper field", 28, 28);
+}
+
+function averageSpeed() {
+  if (!app.particles.length) return 0;
+  let total = 0;
+  for (const particle of app.particles) total += Math.hypot(particle.vx, particle.vy);
+  return total / app.particles.length;
+}
+
+function averageRadius() {
+  if (!app.particles.length) return 0;
+  let total = 0;
+  for (const particle of app.particles) {
+    total += Math.hypot(particle.x - center.x, particle.y - center.y);
+  }
+  return total / app.particles.length;
+}
+
+function generateSignature() {
+  const countNorm = app.particles.length / Math.max(1, params.maxParticles);
+  const speedNorm = Math.min(1, averageSpeed() / 1.8);
+  const radiusNorm = Math.min(1, averageRadius() / safeRadius);
+  const density = Math.min(1, app.shadeScore / 100);
+  const points = [];
+
+  for (let i = 0; i < 48; i++) {
+    const t = i / 47;
+    let value = 0.5;
+    value += Math.sin(t * Math.PI * 2 * (2 + countNorm * 3.5) + radiusNorm * 5.2) * 0.22;
+    value += Math.cos(t * Math.PI * 2 * (1.2 + speedNorm * 4.2) - density * 4.3) * 0.16;
+    value += Math.sin(t * Math.PI * 2 * 6.4 + countNorm * 7.1 + speedNorm * 2.7) * 0.06;
+    value = Math.max(0.08, Math.min(0.92, value));
+    points.push(value);
+  }
+
+  app.signaturePoints = points;
+  app.signatureSummary = {
+    countNorm,
+    speedNorm,
+    radiusNorm,
+    density,
+  };
+
+  drawSignature();
+}
+
+function drawSignature() {
+  sigCtx.clearRect(0, 0, signatureCanvas.width, signatureCanvas.height);
+  sigCtx.fillStyle = "#fcfbf7";
+  sigCtx.fillRect(0, 0, signatureCanvas.width, signatureCanvas.height);
+
+  sigCtx.strokeStyle = "rgba(19, 34, 53, 0.08)";
+  sigCtx.lineWidth = 1;
+  sigCtx.strokeRect(10, 10, signatureCanvas.width - 20, signatureCanvas.height - 20);
+
+  sigCtx.beginPath();
+  sigCtx.moveTo(12, signatureCanvas.height / 2);
+  sigCtx.lineTo(signatureCanvas.width - 12, signatureCanvas.height / 2);
+  sigCtx.strokeStyle = "rgba(19, 34, 53, 0.10)";
+  sigCtx.stroke();
+
+  if (!app.signaturePoints.length) {
+    sigCtx.fillStyle = "rgba(19, 34, 53, 0.38)";
+    sigCtx.font = "12px Consolas, monospace";
+    sigCtx.fillText("pause the field to generate a signature", 20, 68);
+    return;
+  }
+
+  sigCtx.beginPath();
+  app.signaturePoints.forEach((value, index) => {
+    const x = 20 + (index / (app.signaturePoints.length - 1)) * (signatureCanvas.width - 40);
+    const y = 18 + (1 - value) * (signatureCanvas.height - 36);
+    if (index === 0) sigCtx.moveTo(x, y);
+    else sigCtx.lineTo(x, y);
+  });
+  sigCtx.strokeStyle = "rgba(53, 92, 140, 0.82)";
+  sigCtx.lineWidth = 2;
+  sigCtx.stroke();
+
+  sigCtx.fillStyle = "rgba(197, 123, 87, 0.14)";
+  sigCtx.lineTo(signatureCanvas.width - 20, signatureCanvas.height - 18);
+  sigCtx.lineTo(20, signatureCanvas.height - 18);
+  sigCtx.closePath();
+  sigCtx.fill();
+
+  if (app.signatureSummary) {
+    const meta = `count ${Math.round(app.signatureSummary.countNorm * 100)} / speed ${app.signatureSummary.speedNorm.toFixed(2)} / radius ${app.signatureSummary.radiusNorm.toFixed(2)}`;
+    sigCtx.fillStyle = "rgba(19, 34, 53, 0.52)";
+    sigCtx.font = "11px Consolas, monospace";
+    sigCtx.fillText(meta, 20, 108);
+  }
+}
+
+function playSignature() {
+  if (!flags.pauseSignature || !flags.softAudio) return;
+  if (!app.signaturePoints.length) generateSignature();
+  const ac = ensureAudio();
+  if (!ac) return;
+
+  const summary = app.signatureSummary || { countNorm: 0.4, speedNorm: 0.3, radiusNorm: 0.3, density: 0.3 };
+  const base = 196 + summary.radiusNorm * 60;
+  const scale = [0, 3, 5, 7, 10, 12];
+  const picks = [2, 10, 19, 27, 35, 44];
+  const now = ac.currentTime;
+
+  picks.forEach((index, noteIndex) => {
+    const point = app.signaturePoints[index] || 0.5;
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = noteIndex % 2 === 0 ? "sine" : "triangle";
+    const semitone = scale[Math.floor(point * scale.length) % scale.length];
+    const frequency = base * Math.pow(2, semitone / 12);
+    const start = now + noteIndex * 0.06;
+    const peak = flags.softAudio ? 0.017 : 0.05;
+    osc.frequency.setValueAtTime(frequency, start);
+    osc.frequency.exponentialRampToValueAtTime(frequency * (1 + point * 0.03), start + 0.11);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(peak, start + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.28);
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    osc.start(start);
+    osc.stop(start + 0.31);
+  });
+}
+
+function pauseAndSign() {
+  app.running = false;
+  generateSignature();
+  playSignature();
+}
+
+function toggleRun() {
+  if (app.running) pauseAndSign();
+  else app.running = true;
+  updateUi();
+}
+
+function stepFrame() {
+  if (app.running) pauseAndSign();
+  app.stepRequested = true;
+  updateUi();
+}
+
+function updateUi() {
+  document.getElementById("particlesValue").textContent = app.particles.length;
+  document.getElementById("shadeValue").textContent = `${Math.round(app.shadeScore)}%`;
+  document.getElementById("stateValue").textContent = app.running ? "Run" : "Pause";
+  document.getElementById("speedValue").textContent = averageSpeed().toFixed(2);
+
+  document.getElementById("toggleRun").textContent = app.running ? "Pause" : "Resume";
+  document.getElementById("statusLine").textContent =
+    `status: ${app.running ? "running" : "paused"} / spawn: ${flags.gradualSpawn ? "gradual" : "fill"} / background: ${flags.paperBackground ? "paper" : "dark"}`;
+  document.getElementById("signatureLine").textContent =
+    app.signaturePoints.length ? `signature: ${app.running ? "stored" : "paused capture ready"}` : "signature: waiting for pause";
+
+  const summary = app.signatureSummary;
+  document.getElementById("signatureMeta").textContent = summary
+    ? `Particles ${app.particles.length}, avg radius ${averageRadius().toFixed(1)}, avg speed ${averageSpeed().toFixed(2)}.`
+    : "No signature yet. Pause the field after it has had time to grow.";
+
+  for (const [key, value] of Object.entries(params)) {
+    const out = document.getElementById(`${key}Out`);
+    if (out) out.textContent = typeof value === "number" ? value.toString() : `${value}`;
+  }
+  document.getElementById("orbitStrengthOut").textContent = params.orbitStrength.toFixed(2);
+  document.getElementById("radialWaveOut").textContent = params.radialWave.toFixed(2);
+  document.getElementById("fieldCurlOut").textContent = params.fieldCurl.toFixed(2);
+  document.getElementById("dragOut").textContent = params.drag.toFixed(3);
+  document.getElementById("trailFadeOut").textContent = params.trailFade.toFixed(3);
+}
+
+function bindRange(id, formatter) {
+  const element = document.getElementById(id);
+  element.addEventListener("input", () => {
+    params[id] = parseFloat(element.value);
+    const out = document.getElementById(`${id}Out`);
+    out.textContent = formatter ? formatter(params[id]) : element.value;
+    updateUi();
+  });
+}
+
+function bindFlag(id, key) {
+  document.getElementById(id).addEventListener("change", (event) => {
+    flags[key] = event.target.checked;
+    if (key === "paperBackground") {
+      drawSignature();
+    }
+    updateUi();
+  });
+}
+
+function animate(timestamp) {
+  if (!app.lastTime) app.lastTime = timestamp;
+  const dt = Math.min(30, timestamp - app.lastTime);
+  app.lastTime = timestamp;
+
+  const shouldAdvance = app.running || app.stepRequested;
+  if (shouldAdvance) {
+    app.clock += dt;
+    updateField(dt);
+    app.stepRequested = false;
+  }
+
+  renderField();
+  updateUi();
+  requestAnimationFrame(animate);
+}
+
+document.getElementById("toggleRun").addEventListener("click", toggleRun);
+document.getElementById("stepFrame").addEventListener("click", stepFrame);
+document.getElementById("seedOne").addEventListener("click", seedBurst);
+document.getElementById("resetField").addEventListener("click", () => {
+  resetField();
+  if (!app.running) generateSignature();
+});
+document.getElementById("clearInk").addEventListener("click", clearInkOnly);
+document.getElementById("playSignature").addEventListener("click", () => {
+  if (!app.signaturePoints.length) generateSignature();
+  playSignature();
+});
+
+bindRange("maxParticles");
+bindRange("spawnEvery");
+bindRange("orbitStrength", (value) => value.toFixed(2));
+bindRange("radialWave", (value) => value.toFixed(2));
+bindRange("fieldCurl", (value) => value.toFixed(2));
+bindRange("drag", (value) => value.toFixed(3));
+bindRange("trailFade", (value) => value.toFixed(3));
+
+bindFlag("flagGradualSpawn", "gradualSpawn");
+bindFlag("flagTrailShading", "trailShading");
+bindFlag("flagPaperBackground", "paperBackground");
+bindFlag("flagSoftAudio", "softAudio");
+bindFlag("flagPauseSignature", "pauseSignature");
+bindFlag("flagShowHeads", "showHeads");
+
+drawSignature();
+resetField();
+for (let i = 0; i < 3; i++) spawnParticle();
+updateUi();
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>

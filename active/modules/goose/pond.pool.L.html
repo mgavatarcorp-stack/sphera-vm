@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Ising Tiles · Hopping on Translucent Planes</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', 'Courier New', monospace;
+        }
+        #info {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(8px);
+            padding: 8px 16px;
+            border-radius: 30px;
+            color: #eee;
+            font-size: 12px;
+            pointer-events: none;
+            z-index: 10;
+            font-family: monospace;
+            border-left: 3px solid #ffaa44;
+        }
+        #controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.55);
+            backdrop-filter: blur(8px);
+            padding: 8px 14px;
+            border-radius: 32px;
+            display: flex;
+            gap: 10px;
+            z-index: 20;
+            pointer-events: auto;
+            font-family: monospace;
+        }
+        button {
+            background: #2c2c44;
+            border: none;
+            padding: 6px 14px;
+            border-radius: 40px;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            font-family: monospace;
+            transition: 0.1s;
+            border: 1px solid #88aaff;
+        }
+        button:hover {
+            background: #4f6f9f;
+            transform: scale(0.96);
+        }
+        .status {
+            background: #111111aa;
+            padding: 4px 12px;
+            border-radius: 24px;
+            font-size: 11px;
+            color: #ffdd99;
+        }
+        a {
+            color: #aaccff;
+            text-decoration: none;
+        }
+        @keyframes subtlePulse {
+            0% { opacity: 0.6; }
+            100% { opacity: 0.9; }
+        }
+    </style>
+</head>
+<body>
+    <div id="info">
+        🧊 ISING TILES · HOPPING ON TRANSLUCENT PLANES<br>
+        <span style="font-size:10px;">⬆️ red/orange = spin +1 &nbsp;&nbsp;⬇️ blue/cyan = spin -1 &nbsp;&nbsp;↺ tiles hop & dance with same-color neighbors</span>
+    </div>
+    <div id="controls">
+        <button id="randomBtn">🎲 random spins</button>
+        <button id="resetBtn">🌀 align all +1</button>
+        <div class="status" id="magStatus">M = 0.00</div>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+        // --- setup scene: simple, clean, dark background ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x050b1a);
+        scene.fog = new THREE.FogExp2(0x050b1a, 0.012);
+
+        const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 200);
+        camera.position.set(12, 9, 14);
+        camera.lookAt(0, 0, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true; // soft shadows for depth
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.body.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.autoRotate = false;
+        controls.enableZoom = true;
+        controls.enablePan = true;
+        controls.target.set(0, 0.5, 0);
+        
+        // --- lighting: soft but colorful ---
+        const ambientLight = new THREE.AmbientLight(0x2c2c4c);
+        scene.add(ambientLight);
+        
+        const mainLight = new THREE.DirectionalLight(0xfff5e0, 1.2);
+        mainLight.position.set(4, 8, 3);
+        mainLight.castShadow = true;
+        mainLight.receiveShadow = false;
+        mainLight.shadow.mapSize.width = 1024;
+        mainLight.shadow.mapSize.height = 1024;
+        scene.add(mainLight);
+        
+        const fillLight = new THREE.PointLight(0x4466aa, 0.5);
+        fillLight.position.set(-2, 3, 4);
+        scene.add(fillLight);
+        
+        const rimLight = new THREE.PointLight(0xffaa66, 0.4);
+        rimLight.position.set(2, 3, -5);
+        scene.add(rimLight);
+        
+        // subtle back rim
+        const backRim = new THREE.PointLight(0x88aaff, 0.3);
+        backRim.position.set(-1, 2, -6);
+        scene.add(backRim);
+
+        // --- parameters for Ising lattice (toroidal / planar) ---
+        const SIZE = 10;            // 10x10 grid on the plane
+        const STEP = 0.95;          // spacing between tiles
+        const OFFSET = (SIZE - 1) * STEP / 2;
+        
+        // Ising spins: +1 (hot) and -1 (cold)
+        let spins = new Int8Array(SIZE * SIZE);
+        // store mesh references for animation & color updates
+        let tiles = [];
+        
+        // ----- colors: vibrant, fellow colors cluster visually -----
+        // spin +1 -> warm (orange/red/gold), spin -1 -> cool (teal/blue/cyan)
+        function getColor(spin, hopFactor = 0) {
+            // hopFactor just adds slight glow variation (hopping intensity)
+            if (spin === 1) {
+                // warm family: orange to coral
+                const r = 0.95 + Math.sin(hopFactor * 5) * 0.05;
+                const g = 0.45 + Math.sin(hopFactor * 3.2) * 0.1;
+                const b = 0.25 + Math.cos(hopFactor * 2.5) * 0.08;
+                return new THREE.Color(r, g, b);
+            } else {
+                // cool family: cyan to deep sky
+                const r = 0.2 + Math.cos(hopFactor * 2.8) * 0.1;
+                const g = 0.55 + Math.sin(hopFactor * 3.5) * 0.12;
+                const b = 0.85 + Math.sin(hopFactor * 4.2) * 0.1;
+                return new THREE.Color(r, g, b);
+            }
+        }
+        
+        // create tile geometry (small cubes with bevel-like look via standard box + slight rounding? just box with glossy)
+        const boxGeo = new THREE.BoxGeometry(STEP * 0.78, STEP * 0.65, STEP * 0.78);
+        
+        function createTiles() {
+            const group = new THREE.Group();
+            for (let i = 0; i < SIZE; i++) {
+                for (let j = 0; j < SIZE; j++) {
+                    const idx = i * SIZE + j;
+                    const material = new THREE.MeshStandardMaterial({
+                        color: getColor(spins[idx], 0),
+                        emissive: spins[idx] === 1 ? 0x442200 : 0x004444,
+                        emissiveIntensity: 0.18,
+                        roughness: 0.32,
+                        metalness: 0.25
+                    });
+                    const cube = new THREE.Mesh(boxGeo, material);
+                    // position on XZ plane (horizontal plane), Y is for hopping
+                    const x = (i - SIZE/2) * STEP;
+                    const z = (j - SIZE/2) * STEP;
+                    cube.position.set(x, 0, z);
+                    cube.castShadow = true;
+                    cube.receiveShadow = false;
+                    cube.userData = { idx, i, j, baseY: 0, phaseOffset: (i * 7 + j * 3) % 100 };
+                    group.add(cube);
+                    tiles.push(cube);
+                }
+            }
+            scene.add(group);
+        }
+        
+        // update tile colors based on spins and "hopping phase" (dynamic)
+        let globalTime = 0;
+        function updateTileColorsAndHop() {
+            for (let cube of tiles) {
+                const idx = cube.userData.idx;
+                const spin = spins[idx];
+                // each tile hops with a unique rhythm (fellow colors hop similarly based on local spin average)
+                // but for simplicity, each tile's hop factor is sin(time + position)
+                const i = cube.userData.i;
+                const j = cube.userData.j;
+                const phase = globalTime * 2.8 + (i * 0.9 + j * 0.7);
+                const hopY = Math.sin(phase) * 0.12;   // gentle hopping ~ ±0.12 units
+                cube.position.y = hopY;
+                // color slightly influenced by hop for extra liveliness
+                const color = getColor(spin, hopY * 2.0);
+                cube.material.color = color;
+                // emissive pulses with hopping
+                const intensity = 0.15 + (Math.sin(phase * 2) * 0.08);
+                cube.material.emissiveIntensity = intensity * (spin === 1 ? 1.2 : 0.8);
+            }
+        }
+        
+        // ----- Ising dynamics: simple Metropolis with moderate T, encourages same-color clusters -----
+        let temperature = 1.05;   // sweet spot: allows flips but same-color domains form
+        
+        // toroidal neighbors on grid (wraparound)
+        function getNeighbors(i, j) {
+            const ni = [(i + 1) % SIZE, (i - 1 + SIZE) % SIZE];
+            const nj = [(j + 1) % SIZE, (j - 1 + SIZE) % SIZE];
+            const neighbors = [];
+            for (let di of ni) neighbors.push({ i: di, j });
+            for (let dj of nj) neighbors.push({ i, j: dj });
+            return neighbors;
+        }
+        
+        function isingStep(externalField = 0) {
+            // pick random tile
+            const idx = Math.floor(Math.random() * tiles.length);
+            const i = tiles[idx].userData.i;
+            const j = tiles[idx].userData.j;
+            const spin = spins[i * SIZE + j];
+            const nbrs = getNeighbors(i, j);
+            let sumNeighbors = 0;
+            for (let n of nbrs) {
+                sumNeighbors += spins[n.i * SIZE + n.j];
+            }
+            const dE = 2 * spin * (sumNeighbors + externalField);
+            // metropolis acceptance
+            if (dE < 0 || Math.random() < Math.exp(-dE / temperature)) {
+                spins[i * SIZE + j] *= -1;
+                return true;
+            }
+            return false;
+        }
+        
+        // perform multiple steps per frame: living lattice
+        function updateIsing() {
+            // 8 to 16 steps per frame -> responsive but smooth
+            const steps = 12;
+            for (let s = 0; s < steps; s++) {
+                isingStep(0.0);
+            }
+            // small external field bias to encourage alignment? no, natural domains
+        }
+        
+        // compute magnetization for UI
+        function updateMagnetization() {
+            let sum = 0;
+            for (let i = 0; i < spins.length; i++) sum += spins[i];
+            const mag = (sum / spins.length).toFixed(3);
+            document.getElementById('magStatus').innerHTML = `M = ${mag}`;
+        }
+        
+        // --- TRANSLUCENT PLANES: the key request "just make the planes translucent" ---
+        // we add multiple elegant translucent planes to create depth: a main ground plane + a couple floating accent planes
+        
+        // 1. Main translucent ground plane (glass-like) with subtle grid texture
+        const planeWidth = SIZE * STEP + 1.2;
+        const planeDepth = SIZE * STEP + 1.2;
+        const groundPlaneMat = new THREE.MeshStandardMaterial({
+            color: 0x88aaff,
+            emissive: 0x112233,
+            roughness: 0.45,
+            metalness: 0.7,
+            transparent: true,
+            opacity: 0.28,
+            side: THREE.DoubleSide
+        });
+        const groundPlane = new THREE.Mesh(new THREE.PlaneGeometry(planeWidth, planeDepth), groundPlaneMat);
+        groundPlane.rotation.x = -Math.PI / 2;
+        groundPlane.position.y = -0.42;
+        groundPlane.receiveShadow = true;
+        scene.add(groundPlane);
+        
+        // 2. Second translucent plane, slightly elevated, diagonal orientation? No, horizontal but floating above tiles a bit (decorative)
+        const upperPlaneMat = new THREE.MeshStandardMaterial({
+            color: 0x77aaff,
+            emissive: 0x224466,
+            transparent: true,
+            opacity: 0.22,
+            metalness: 0.3,
+            roughness: 0.6,
+            side: THREE.DoubleSide
+        });
+        const upperPlane = new THREE.Mesh(new THREE.PlaneGeometry(planeWidth - 0.6, planeDepth - 0.6), upperPlaneMat);
+        upperPlane.rotation.x = -Math.PI / 2;
+        upperPlane.position.y = 0.68;
+        scene.add(upperPlane);
+        
+        // 3. Additional subtle translucent ring plane around perimeter (circle, gives nice ethereal look)
+        const discMat = new THREE.MeshStandardMaterial({
+            color: 0x88ccff,
+            emissive: 0x2266aa,
+            transparent: true,
+            opacity: 0.18,
+            side: THREE.DoubleSide
+        });
+        const discPlane = new THREE.Mesh(new THREE.CircleGeometry(planeWidth * 0.68, 16), discMat);
+        discPlane.rotation.x = -Math.PI / 2;
+        discPlane.position.y = -0.18;
+        scene.add(discPlane);
+        
+        // 4. Add a faint wireframe grid helper to enhance plane aesthetic, but also translucent (grid lines)
+        const gridHelper = new THREE.GridHelper(planeWidth + 1, 24, 0xaaccff, 0x6688aa);
+        gridHelper.position.y = -0.38;
+        gridHelper.material.transparent = true;
+        gridHelper.material.opacity = 0.35;
+        scene.add(gridHelper);
+        
+        // 5. Optional: floating particles to give "hopping with fellow colors" vibe
+        const particleCount = 400;
+        const particleGeometry = new THREE.BufferGeometry();
+        const particlePositions = new Float32Array(particleCount * 3);
+        for (let i = 0; i < particleCount; i++) {
+            particlePositions[i*3] = (Math.random() - 0.5) * (SIZE * STEP + 3);
+            particlePositions[i*3+1] = Math.random() * 1.8 - 0.2;
+            particlePositions[i*3+2] = (Math.random() - 0.5) * (SIZE * STEP + 3);
+        }
+        particleGeometry.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+        const particleMat = new THREE.PointsMaterial({
+            color: 0x88aaff,
+            size: 0.06,
+            transparent: true,
+            opacity: 0.4,
+            blending: THREE.AdditiveBlending
+        });
+        const particles = new THREE.Points(particleGeometry, particleMat);
+        scene.add(particles);
+        
+        // --- tiny glowing orbs around tiles (optional, emphasize hopping) ---
+        // but keep it simple: just add a few floating lights near tiles using point lights? no, not needed
+        
+        // --- border posts: small translucent rings around edges to emphasize planes ---
+        const edgeRingMat = new THREE.MeshStandardMaterial({ color: 0x88aaff, emissive: 0x336699, transparent: true, opacity: 0.25 });
+        const edgeRingGeo = new THREE.TorusGeometry(planeWidth * 0.52, 0.045, 32, 200);
+        const edgeRing = new THREE.Mesh(edgeRingGeo, edgeRingMat);
+        edgeRing.rotation.x = Math.PI / 2;
+        edgeRing.position.y = -0.3;
+        scene.add(edgeRing);
+        
+        // --- helper: animate particles gentle drift (fellow colors in air) ---
+        function animateParticles() {
+            particles.rotation.y += 0.002;
+            particles.rotation.x = Math.sin(globalTime * 0.2) * 0.05;
+        }
+        
+        // --- ISING initialization: random or uniform? start with mixed but slight bias to see domains---
+        function randomizeSpins() {
+            for (let i = 0; i < spins.length; i++) {
+                spins[i] = Math.random() > 0.5 ? 1 : -1;
+            }
+            updateTileColorsAndHop();
+            updateMagnetization();
+        }
+        
+        function resetAllUp() {
+            for (let i = 0; i < spins.length; i++) {
+                spins[i] = 1;
+            }
+            updateTileColorsAndHop();
+            updateMagnetization();
+        }
+        
+        // initialize spins with domains (clusters of same color) to make "fellow colors" more visible initially
+        function initClusteredSpins() {
+            for (let i = 0; i < SIZE; i++) {
+                for (let j = 0; j < SIZE; j++) {
+                    // create smooth clusters using sine/cosine
+                    const val = Math.sin(i * 0.7) * Math.cos(j * 0.7) + Math.sin((i+j) * 0.5) * 0.6;
+                    spins[i * SIZE + j] = val > 0 ? 1 : -1;
+                }
+            }
+            // small randomization to avoid perfect stripes
+            for (let iter = 0; iter < 30; iter++) {
+                const idx = Math.floor(Math.random() * spins.length);
+                if (Math.random() < 0.3) spins[idx] *= -1;
+            }
+            updateTileColorsAndHop();
+            updateMagnetization();
+        }
+        
+        // --- CSS2D label (simple floating text) ---
+        const labelDiv = document.createElement('div');
+        labelDiv.textContent = '✨ hopping tiles · translucent planes ✨';
+        labelDiv.style.color = '#bbddff';
+        labelDiv.style.fontSize = '11px';
+        labelDiv.style.fontWeight = 'bold';
+        labelDiv.style.backgroundColor = '#00000066';
+        labelDiv.style.padding = '2px 12px';
+        labelDiv.style.borderRadius = '40px';
+        labelDiv.style.backdropFilter = 'blur(4px)';
+        labelDiv.style.fontFamily = 'monospace';
+        const labelObj = new CSS2DObject(labelDiv);
+        labelObj.position.set(0, 1.6, 0);
+        scene.add(labelObj);
+        
+        const css2DRenderer = new CSS2DRenderer();
+        css2DRenderer.setSize(window.innerWidth, window.innerHeight);
+        css2DRenderer.domElement.style.position = 'absolute';
+        css2DRenderer.domElement.style.top = '0px';
+        css2DRenderer.domElement.style.left = '0px';
+        css2DRenderer.domElement.style.pointerEvents = 'none';
+        document.body.appendChild(css2DRenderer.domElement);
+        
+        // --- animation loop & Ising updater ---
+        let lastIsingTime = 0;
+        let frame = 0;
+        
+        function animate(nowMs) {
+            requestAnimationFrame(animate);
+            
+            globalTime += 0.022;    // smooth hopping wave
+            // update Ising spins at ~20-30 fps (smooth but responsive)
+            if (!window._paused) {
+                // update spin flips several times per frame
+                for (let step = 0; step < 4; step++) {
+                    updateIsing();
+                }
+                updateMagnetization();
+            }
+            
+            // update tile colors & hopping positions (always, even if paused)
+            updateTileColorsAndHop();
+            
+            // subtle pulsing for translucent planes (opacity variation)
+            const breath = Math.sin(globalTime * 0.5) * 0.05 + 0.25;
+            groundPlaneMat.opacity = 0.28 + Math.sin(globalTime * 0.7) * 0.04;
+            upperPlaneMat.opacity = 0.2 + Math.sin(globalTime * 0.9) * 0.05;
+            discMat.opacity = 0.16 + Math.sin(globalTime * 0.4) * 0.05;
+            edgeRingMat.opacity = 0.22 + Math.sin(globalTime * 0.6) * 0.06;
+            
+            // animate particles & rings
+            animateParticles();
+            edgeRing.rotation.z += 0.003;
+            
+            // update CSS2D label pos subtle bob
+            labelObj.position.y = 1.62 + Math.sin(globalTime * 2.2) * 0.02;
+            
+            // render scene
+            controls.update(); // update orbit if rotating
+            renderer.render(scene, camera);
+            css2DRenderer.render(scene, camera);
+        }
+        
+        // --- UI / controls ---
+        document.getElementById('randomBtn').addEventListener('click', () => {
+            randomizeSpins();
+        });
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            resetAllUp();
+        });
+        
+        // add a hidden paused functionality (optional double-click to freeze motion)
+        window._paused = false;
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                window._paused = !window._paused;
+                const btnStatus = document.getElementById('magStatus');
+                if (window._paused) btnStatus.style.background = "#551111aa";
+                else btnStatus.style.background = "#111111aa";
+            }
+        });
+        
+        // initialize scene
+        createTiles();
+        initClusteredSpins();   // start with interesting clusters (fellow colors together)
+        
+        // small decorative floating dust motes that match tile colors? not necessary, but adds "hopping with colors" mood
+        const extraGlow = new THREE.PointLight(0x88aaff, 0.4);
+        extraGlow.position.set(0, 0.4, 0);
+        scene.add(extraGlow);
+        
+        // subtle rotation of extra glow
+        function animateLights() {
+            requestAnimationFrame(animateLights);
+            extraGlow.intensity = 0.35 + Math.sin(globalTime * 2.1) * 0.12;
+            extraGlow.position.x = Math.sin(globalTime * 0.7) * 0.6;
+            extraGlow.position.z = Math.cos(globalTime * 0.5) * 0.5;
+        }
+        animateLights();
+        
+        // start simulation
+        animate(0);
+        
+        // handle resize
+        window.addEventListener('resize', onWindowResize, false);
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            css2DRenderer.setSize(window.innerWidth, window.innerHeight);
+        }
+        
+        // small console message
+        console.log('✨ Ising tiles hopping on translucent planes — fellow colors dance together ✨');
+        
+        // extra: to emphasize "hopping on planes with their fellow colors", we add a subtle color trail effect? 
+        // not needed, but the hopping and Ising dynamics already make same-color neighbors cluster & hop rhythmically.
+        
+        // final touch: small glow around each tile? not necessary but adds charm
+        // we already have emissive pulses. done.
+    </script>
+</body>
+</html>

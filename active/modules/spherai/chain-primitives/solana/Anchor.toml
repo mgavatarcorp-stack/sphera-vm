@@ -1,0 +1,13 @@
+[features]
+seeds = false
+skip-lint = false
+
+[programs.localnet]
+sphera_tba = "Fg6PaFpoGXkYsidMpWxqSWY6W2BeZ7FEfcYkgMQhg7KD"
+
+[provider]
+cluster = "Localnet"
+wallet = "~/.config/solana/id.json"
+
+[workspace]
+members = ["programs/sphera_tba"]

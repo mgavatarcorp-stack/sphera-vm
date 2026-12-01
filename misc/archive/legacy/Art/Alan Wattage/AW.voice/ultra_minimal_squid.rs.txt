@@ -1,0 +1,48 @@
+// ultra_minimal_squid.rs
+// Copy-paste anywhere version (deterministic + portable)
+
+pub fn squid_memory(seed: Option<&str>) -> String {
+    // Resolve seed safely
+    let seed_string = match seed {
+        Some(s) => s.to_string(),
+        None => default_seed(),
+    };
+
+    // Simple deterministic 64-bit hash
+    let mut h: u64 = 0x6b8b4567;
+    for b in seed_string.bytes() {
+        h = h.wrapping_mul(0x9e3779b97f4a7c15);
+        h ^= b as u64;
+    }
+
+    // Optional entropy layer (compile-time switch)
+    #[cfg(feature = "entropy")]
+    {
+        h ^= time_entropy();
+    }
+
+    format!("{:016x}", h)
+}
+
+fn default_seed() -> String {
+    #[cfg(target_arch = "wasm32")]
+    {
+        return "wasm-seed".to_string();
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        std::env::var("REPL_ID")
+            .unwrap_or_else(|_| "local".to_string())
+    }
+}
+
+#[cfg(feature = "entropy")]
+fn time_entropy() -> u64 {
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos() as u64)
+        .unwrap_or(0)
+}

@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Celestial ECC Synth</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background: #030712; color: #818cf8; font-family: monospace; }
+        canvas { border: 1px solid rgba(129, 140, 248, 0.2); border-radius: 8px; background: black; }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center min-h-screen p-4">
+
+    <h1 class="text-2xl font-bold mb-6 tracking-[0.3em] uppercase text-indigo-400">Celestial ECC Synth</h1>
+
+    <div class="relative shadow-2xl">
+        <canvas id="orbitCanvas" width="600" height="400"></canvas>
+        <div id="status" class="absolute bottom-4 left-4 text-[10px] opacity-50">STATUS: READY</div>
+    </div>
+
+    <div class="mt-8 flex flex-wrap gap-4 justify-center">
+        <input id="seedInput" type="text" value="nebula-prime" 
+               class="bg-gray-900 border border-indigo-500/30 px-4 py-2 rounded text-white focus:outline-none focus:border-indigo-400 w-64">
+        
+        <button id="generateBtn" class="bg-indigo-600 hover:bg-indigo-500 text-white px-6 py-2 rounded font-bold transition-all uppercase tracking-widest">
+            Genesis
+        </button>
+        
+        <button id="downloadBtn" disabled class="bg-gray-800 text-gray-500 px-6 py-2 rounded font-bold cursor-not-allowed">
+            Save WAV
+        </button>
+    </div>
+
+    <script>
+        // --- Core Logic ---
+        let currentAudioBuffer = null;
+        const canvas = document.getElementById('orbitCanvas');
+        const ctx = canvas.getContext('2d');
+        let animationId = null;
+
+        function hash256(data) {
+            let h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+            for (let i = 0; i < data.length; i++) {
+                h[i % 8] = (Math.imul(h[i % 8] ^ data[i], 0x9e3779b9) >>> 0);
+            }
+            return h;
+        }
+
+        function seedToBytes(str) {
+            const b = [];
+            for (let i = 0; i < str.length; i++) b.push(str.charCodeAt(i));
+            return b;
+        }
+
+        // --- Physics (Now with 4 bodies) ---
+        function initBodies(seedBytes) {
+            const h = hash256(seedBytes);
+            const bodies = [];
+            for (let i = 0; i < 4; i++) { // Increased to 4 bodies
+                const angle = (h[i % 8] / 0xffffffff) * Math.PI * 2 + i;
+                const r = 60 + (h[(i + 1) % 8] % 100);
+                bodies.push({
+                    x: Math.cos(angle) * r, y: Math.sin(angle) * r,
+                    vx: -Math.sin(angle) * 0.5, vy: Math.cos(angle) * 0.5,
+                    mass: 30 + (h[i % 8] % 50)
+                });
+            }
+            return bodies;
+        }
+
+        function stepBodies(bodies) {
+            const G = 0.6, DT = 0.5;
+            const next = bodies.map(b => ({...b}));
+            for (let i = 0; i < bodies.length; i++) {
+                let ax = 0, ay = 0;
+                for (let j = 0; j < bodies.length; j++) {
+                    if (i === j) continue;
+                    const dx = bodies[j].x - bodies[i].x;
+                    const dy = bodies[j].y - bodies[i].y;
+                    const r2 = dx*dx + dy*dy + 1;
+                    const f = G * bodies[j].mass / r2;
+                    ax += f * dx / Math.sqrt(r2);
+                    ay += f * dy / Math.sqrt(r2);
+                }
+                next[i].vx += ax * DT; next[i].vy += ay * DT;
+                next[i].x += next[i].vx * DT; next[i].y += next[i].vy * DT;
+            }
+            return next;
+        }
+
+        // --- WAV Encoder ---
+        function bufferToWav(buffer) {
+            const numOfChan = buffer.numberOfChannels,
+                length = buffer.length * numOfChan * 2 + 44,
+                out = new ArrayBuffer(length),
+                view = new DataView(out),
+                channels = [];
+            let i, sample, offset = 0, pos = 0;
+
+            function setUint16(data) { view.setUint16(pos, data, true); pos += 2; }
+            function setUint32(data) { view.setUint32(pos, data, true); pos += 4; }
+
+            setUint32(0x46464952); // "RIFF"
+            setUint32(length - 8); 
+            setUint32(0x45564157); // "WAVE"
+            setUint32(0x20746d66); // "fmt "
+            setUint32(16); setUint16(1); // PCM
+            setUint16(numOfChan); setUint32(buffer.sampleRate);
+            setUint32(buffer.sampleRate * 2 * numOfChan);
+            setUint16(numOfChan * 2); setUint16(16); // 16-bit
+            setUint32(0x61746164); // "data"
+            setUint32(length - pos - 4);
+
+            for (i = 0; i < numOfChan; i++) channels.push(buffer.getChannelData(i));
+            while (pos < length) {
+                for (i = 0; i < numOfChan; i++) {
+                    sample = Math.max(-1, Math.min(1, channels[i][offset]));
+                    view.setInt16(pos, sample < 0 ? sample * 0x8000 : sample * 0x7FFF, true);
+                    pos += 2;
+                }
+                offset++;
+            }
+            return new Blob([view], { type: 'audio/wav' });
+        }
+
+        // --- Controller ---
+        document.getElementById('generateBtn').addEventListener('click', async () => {
+            const seed = document.getElementById('seedInput').value;
+            const status = document.getElementById('status');
+            const bytes = seedToBytes(seed);
+            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+            status.innerText = "STATUS: SYNTHESIZING...";
+            
+            // Generate temporary simulation for audio
+            let bodies = initBodies(bytes);
+            const samples = [];
+            const duration = 3.0;
+            const sr = audioCtx.sampleRate;
+            const buffer = audioCtx.createBuffer(2, sr * duration, sr);
+            const L = buffer.getChannelData(0);
+            const R = buffer.getChannelData(1);
+
+            for (let i = 0; i < buffer.length; i++) {
+                if (i % 100 === 0) bodies = stepBodies(bodies);
+                const avgR = bodies.reduce((s, b) => s + Math.sqrt(b.x*b.x + b.y*b.y), 0) / 4;
+                const freq = 100 + (avgR % 400);
+                const val = Math.sin(2 * Math.PI * freq * (i / sr));
+                L[i] = val * 0.3; R[i] = val * 0.3;
+            }
+
+            const source = audioCtx.createBufferSource();
+            source.buffer = buffer;
+            source.connect(audioCtx.destination);
+            source.start();
+
+            currentAudioBuffer = buffer;
+            document.getElementById('downloadBtn').disabled = false;
+            document.getElementById('downloadBtn').className = "bg-indigo-600 hover:bg-indigo-500 text-white px-6 py-2 rounded font-bold cursor-pointer";
+
+            // Start Visuals
+            let history = [];
+            bodies = initBodies(bytes);
+            if (animationId) cancelAnimationFrame(animationId);
+            
+            const draw = () => {
+                bodies = stepBodies(bodies);
+                history.push(JSON.parse(JSON.stringify(bodies)));
+                if (history.length > 100) history.shift();
+
+                ctx.fillStyle = 'black'; ctx.fillRect(0,0,600,400);
+                history.forEach((frame, idx) => {
+                    ctx.globalAlpha = idx / 100;
+                    frame.forEach((b, bi) => {
+                        ctx.fillStyle = ['#818cf8','#34d399','#f472b6','#fbbf24'][bi];
+                        ctx.beginPath(); ctx.arc(300 + b.x, 200 + b.y, 2, 0, Math.PI*2); ctx.fill();
+                    });
+                });
+                animationId = requestAnimationFrame(draw);
+            };
+            draw();
+            status.innerText = "STATUS: PLAYING";
+        });
+
+        document.getElementById('downloadBtn').addEventListener('click', () => {
+            if (!currentAudioBuffer) return;
+            const blob = bufferToWav(currentAudioBuffer);
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = `celestial-${Date.now()}.wav`;
+            a.click();
+        });
+    </script>
+</body>
+</html>

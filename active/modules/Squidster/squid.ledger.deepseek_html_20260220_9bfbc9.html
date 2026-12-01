@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🦑 球核 SPHERA v0.4 — SquidVM Visualizer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap');
+        body { font-family: 'JetBrains Mono', monospace; background: #0a0010; }
+        .scanline {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,255,255,0.03) 2px, rgba(0,255,255,0.03) 4px);
+            pointer-events: none;
+            z-index: 999;
+        }
+        @keyframes pulse-glow {
+            0%, 100% { text-shadow: 0 0 10px #ff00ff, 0 0 20px #00ffff; }
+            50% { text-shadow: 0 0 20px #ff00ff, 0 0 40px #00ffff; }
+        }
+        .glitch {
+            animation: pulse-glow 3s infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen text-cyan-400 p-4">
+    <div class="scanline"></div>
+    
+    <div class="max-w-6xl mx-auto">
+        <!-- Header -->
+        <div class="bg-slate-900/90 border-2 border-pink-500/40 rounded-lg p-6 mb-4 shadow-lg shadow-pink-500/20">
+            <div class="flex items-center gap-4 mb-4">
+                <div class="text-5xl animate-pulse glitch">🦑</div>
+                <div class="flex-1">
+                    <h1 class="text-3xl font-bold bg-gradient-to-r from-pink-400 via-purple-400 to-cyan-400 bg-clip-text text-transparent">
+                        球核 SPHERA v0.4
+                    </h1>
+                    <p class="text-cyan-500/60">SQUIDVM · 3BODY · QUANTUM LEDGER</p>
+                </div>
+                <div class="px-4 py-2 rounded border-2 border-cyan-500 text-cyan-400 font-bold">
+                    BLIND
+                </div>
+            </div>
+
+            <!-- Stats Grid -->
+            <div class="grid grid-cols-4 gap-3 text-sm">
+                <div class="p-3 bg-slate-950/70 rounded border border-pink-500/30">
+                    <div class="text-pink-400/70">SEED</div>
+                    <div class="text-pink-300 font-bold truncate">0x3a7b9c1d...</div>
+                </div>
+                <div class="p-3 bg-slate-950/70 rounded border border-cyan-500/30">
+                    <div class="text-cyan-400/70">TICKS</div>
+                    <div class="text-cyan-300 font-bold text-2xl">0</div>
+                </div>
+                <div class="p-3 bg-slate-950/70 rounded border border-purple-500/30">
+                    <div class="text-purple-400/70">INC</div>
+                    <div class="text-purple-300 font-bold text-2xl">1</div>
+                </div>
+                <div class="p-3 bg-slate-950/70 rounded border border-green-500/30">
+                    <div class="text-green-400/70">SPHERAI</div>
+                    <div class="text-green-300 font-bold text-2xl">0</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Canvas Visualization -->
+        <div class="bg-slate-900/90 border-2 border-pink-500/40 rounded-lg overflow-hidden mb-4 shadow-lg shadow-pink-500/20">
+            <canvas id="squidCanvas" width="1000" height="400" class="w-full h-[400px] bg-[#040812]"></canvas>
+        </div>
+
+        <!-- Control Panel -->
+        <div class="bg-slate-900/90 border-2 border-cyan-500/40 rounded-lg p-6 mb-4 shadow-lg shadow-cyan-500/20">
+            <div class="space-y-4">
+                <!-- Input Area -->
+                <div class="flex gap-2">
+                    <input type="text" id="messageInput" placeholder="球核▶ type message or command..." 
+                           class="flex-1 bg-slate-950/70 border-2 border-cyan-500/50 rounded px-4 py-3 text-cyan-300 placeholder:text-cyan-700/50 focus:border-pink-500 focus:outline-none">
+                    <button id="tickButton" class="bg-pink-600 hover:bg-pink-700 text-white font-bold px-6 py-3 rounded">
+                        TICK 🦑
+                    </button>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="grid grid-cols-4 gap-3">
+                    <button id="spawnButton" class="bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 rounded">
+                        SPAWN ✦
+                    </button>
+                    <button id="checkpointButton" class="bg-yellow-600 hover:bg-yellow-700 text-black font-bold py-3 rounded">
+                        CKPT 📀
+                    </button>
+                    <button id="exportButton" class="bg-cyan-600 hover:bg-cyan-700 text-black font-bold py-3 rounded">
+                        EXPORT
+                    </button>
+                    <button id="validateButton" class="bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded">
+                        VALIDATE ✓
+                    </button>
+                </div>
+
+                <!-- Volume Slider -->
+                <div class="pt-4 border-t border-cyan-500/30">
+                    <div class="flex items-center gap-4">
+                        <span class="text-cyan-400 text-sm">VOLUME</span>
+                        <input type="range" id="volumeSlider" min="0" max="100" value="65" class="flex-1">
+                        <span id="volumeValue" class="text-cyan-400 text-sm w-12">65</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Ledger Display -->
+        <div class="bg-slate-900/90 border-2 border-cyan-500/40 rounded-lg p-6 mb-4 shadow-lg shadow-cyan-500/20">
+            <h3 class="text-cyan-400 font-bold mb-3 flex items-center gap-2">
+                <span>⛓ LEDGER (latest entries)</span>
+            </h3>
+            <div id="ledgerContainer" class="space-y-2 max-h-48 overflow-y-auto"></div>
+        </div>
+
+        <!-- Export Data (hidden initially) -->
+        <div id="exportContainer" class="bg-slate-900/90 border-2 border-green-500/40 rounded-lg p-6 mb-4 shadow-lg shadow-green-500/20 hidden">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-green-400 font-bold">📤 SNAPSHOT DATA</h3>
+                <button id="copyButton" class="bg-green-600 hover:bg-green-700 text-white text-sm px-4 py-2 rounded">
+                    COPY
+                </button>
+            </div>
+            <pre id="exportData" class="text-xs text-green-300/70 bg-slate-950/70 p-4 rounded max-h-60 overflow-auto border border-green-500/30"></pre>
+        </div>
+
+        <!-- Footer -->
+        <div class="text-center text-cyan-600/50 text-xs pb-4">
+            <p>✦ 球核 SPHERA · HANZI GRAVITY · QUANTUM LEDGER ✦</p>
+            <p class="mt-1">TICK: Type message + Enter or click button • SPAWN: Create specialist • CKPT: Save state</p>
+        </div>
+    </div>
+
+    <script>
+        // ====================== SQUIDVM CORE ======================
+        class SquidVMCore {
+            constructor(seed) {
+                this.seed = seed || this.generateSeed();
+                this.ledger = [];
+                this.tickCount = 0;
+                this.incarnation = 1;
+                this.state = 'blind';
+                this.spherai = {};
+                this.topicMentions = {};
+                this.activeTail = [];
+                this.genesis();
+            }
+
+            hash(input) {
+                let h = 0x6b8b4567n;
+                const mul = 0x9e3779b97f4a7c15n;
+                const str = String(input);
+                for (let i = 0; i < str.length; i++) {
+                    h = (h * mul) & 0xffffffffffffffffn;
+                    h ^= BigInt(str.charCodeAt(i));
+                }
+                return h.toString(16).padStart(16, '0');
+            }
+
+            generateSeed() {
+                const fp = navigator.userAgent + navigator.language + screen.width + 'x' + screen.height + Date.now() + Math.random();
+                return this.hash(fp);
+            }
+
+            extractVector(text) {
+                return text.toLowerCase()
+                    .replace(/[^a-z\u4e00-\u9fff ]/g, ' ')
+                    .split(/\s+/)
+                    .filter(w => w.length > 3)
+                    .sort((a, b) => b.length - a.length)
+                    .slice(0, 3)
+                    .join(',') || 'tick,event,log';
+            }
+
+            makeMTS() {
+                const now = new Date();
+                const doy = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000).toString().padStart(3, '0');
+                return `${now.getFullYear()}${doy}-${this.incarnation.toString().padStart(3, '0')}-${Math.floor(Date.now() / 3600000).toString(16).padStart(3, '0')}`;
+            }
+
+            genesis() {
+                const entry = {
+                    squid_id: 'SQD-GENESIS-' + this.seed.substring(0, 8),
+                    prev_squid: null,
+                    state_hash: this.hash('GENESIS' + this.seed),
+                    tick: 0,
+                    timestamp: Date.now(),
+                    delta_summary: '🌊 The squid awakens in the deep...',
+                    vector: 'genesis,boot,kernel',
+                    signature: 'Gal@Sphera',
+                    mts: this.makeMTS(),
+                    branch: null
+                };
+                this.ledger.push(entry);
+            }
+
+            trackTopics(text) {
+                const words = text.toLowerCase().split(/\s+/).filter(w => w.length > 4);
+                words.forEach(w => {
+                    this.topicMentions[w] = (this.topicMentions[w] || 0) + 1;
+                    if (this.topicMentions[w] === 4 && !this.spherai[w + 'Sphera']) {
+                        this.spawnSphera(w + 'Sphera', `Auto-specialist: ${w}`, 'A4');
+                    }
+                });
+            }
+
+            spawnSphera(name, purpose, tone) {
+                const sqd = `SQD-SPH-${this.hash(name + Date.now()).substring(0, 12)}`;
+                this.spherai[name] = {
+                    id: sqd,
+                    name,
+                    purpose: purpose || `Module: ${name}`,
+                    tone: tone || 'A4',
+                    state: 'embryonic',
+                    history: [],
+                    mentions: 0,
+                    gravity: 1.0
+                };
+                
+                const entry = {
+                    squid_id: sqd,
+                    prev_squid: this.ledger[this.ledger.length - 1].squid_id,
+                    state_hash: this.hash(sqd + name),
+                    tick: this.tickCount,
+                    timestamp: Date.now(),
+                    delta_summary: `Sphera spawned: ${name}`,
+                    vector: this.extractVector(`spawn ${name} ${purpose}`),
+                    signature: 'Gal@Sphera',
+                    mts: this.makeMTS(),
+                    sphera: name
+                };
+                this.ledger.push(entry);
+                return this.spherai[name];
+            }
+
+            activateSphera(name) {
+                const s = this.spherai[name];
+                if (!s) return;
+                s.mentions++;
+                
+                if (s.state === 'embryonic' && s.mentions >= 4) {
+                    s.state = 'blind';
+                    s.gravity = 2.0;
+                } else if (s.state === 'blind' && this.state === 'sighted') {
+                    s.state = 'sighted';
+                    s.gravity = 5.0;
+                }
+            }
+
+            calculateGravity(squidEntry) {
+                let gravity = 1.0;
+                const vector = squidEntry.vector.split(',');
+                
+                this.ledger.slice(-20).forEach(e => {
+                    const overlap = e.vector.split(',').filter(v => vector.includes(v));
+                    gravity += overlap.length * 0.5;
+                });
+                
+                if (squidEntry.sphera && this.spherai[squidEntry.sphera]) {
+                    gravity += this.spherai[squidEntry.sphera].gravity || 1.0;
+                }
+                
+                return gravity;
+            }
+
+            tick(summary) {
+                this.tickCount++;
+                this.trackTopics(summary);
+                
+                const prev = this.ledger[this.ledger.length - 1];
+                const stateInput = (prev ? prev.state_hash : '') + summary + this.tickCount + this.seed;
+                const stateHash = this.hash(stateInput);
+
+                const emojis = ['🦑', '🐙', '🪼', '🐍', '🌊', '💦', '🔊'];
+                const emoji = emojis[parseInt(stateHash.slice(0, 2), 16) % emojis.length];
+
+                const squidId = `${emoji}SQD-${stateHash.substring(0, 12)}-${this.tickCount.toString().padStart(4, '0')}`;
+
+                const entry = {
+                    squid_id: squidId,
+                    prev_squid: prev.squid_id,
+                    state_hash: stateHash,
+                    tick: this.tickCount,
+                    timestamp: Date.now(),
+                    delta_summary: summary,
+                    vector: this.extractVector(summary),
+                    signature: 'Gal@Sphera',
+                    mts: this.makeMTS(),
+                    branch: null
+                };
+
+                entry.gravity = this.calculateGravity(entry);
+                
+                this.ledger.push(entry);
+                this.activeTail.push(['user', summary]);
+                if (this.activeTail.length > 12) this.activeTail.shift();
+                
+                if (this.state === 'blind' && this.tickCount >= 50) {
+                    this.state = 'sighted';
+                    Object.values(this.spherai).forEach(s => {
+                        if (s.state === 'blind') s.state = 'sighted';
+                    });
+                }
+                
+                return entry;
+            }
+
+            checkpoint() {
+                this.incarnation++;
+                const entry = {
+                    squid_id: `SQD-CKPT-${this.hash('checkpoint' + this.incarnation).substring(0, 12)}`,
+                    prev_squid: this.ledger[this.ledger.length - 1].squid_id,
+                    state_hash: this.hash('checkpoint' + this.incarnation + this.tickCount),
+                    tick: this.tickCount,
+                    timestamp: Date.now(),
+                    delta_summary: `Checkpoint · incarnation ${this.incarnation}`,
+                    vector: 'checkpoint,incarnation,save',
+                    signature: 'Gal@Sphera',
+                    mts: this.makeMTS()
+                };
+                this.ledger.push(entry);
+                return this.incarnation;
+            }
+
+            export() {
+                return {
+                    version: 'v0.4-3body-sphera',
+                    seed: this.seed,
+                    incarnation: this.incarnation,
+                    state: this.state,
+                    ledger: this.ledger,
+                    spherai: this.spherai,
+                    topicMentions: this.topicMentions,
+                    final_hash: this.hash(JSON.stringify(this.ledger))
+                };
+            }
+
+            validate() {
+                for (let i = 1; i < this.ledger.length; i++) {
+                    const curr = this.ledger[i], prev = this.ledger[i - 1];
+                    const expectedHash = this.hash(prev.state_hash + curr.delta_summary + curr.tick + this.seed);
+                    if (curr.state_hash !== expectedHash) return false;
+                }
+                return true;
+            }
+        }
+
+        // ====================== UI SETUP ======================
+        const vm = new SquidVMCore('0x3a7b9c1d2e4f5a6b');
+        const canvas = document.getElementById('squidCanvas');
+        const ctx = canvas.getContext('2d');
+        const ledgerContainer = document.getElementById('ledgerContainer');
+        const exportContainer = document.getElementById('exportContainer');
+        const exportData = document.getElementById('exportData');
+        const messageInput = document.getElementById('messageInput');
+        const volumeSlider = document.getElementById('volumeSlider');
+        const volumeValue = document.getElementById('volumeValue');
+
+        // Audio Context (user must interact first)
+        let audioCtx = null;
+        let masterGain = null;
+
+        function initAudio() {
+            if (audioCtx) return;
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = volumeSlider.value / 140;
+            masterGain.connect(audioCtx.destination);
+        }
+
+        function playSquish() {
+            if (!audioCtx) initAudio();
+            if (!audioCtx) return;
+            
+            const now = audioCtx.currentTime;
+
+            const noiseBuffer = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.75, audioCtx.sampleRate);
+            const data = noiseBuffer.getChannelData(0);
+            for (let i = 0; i < data.length; i++) {
+                data[i] = (Math.random()*2-1) * Math.pow(1 - i/data.length, 2);
+            }
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = noiseBuffer;
+            const noiseLP = audioCtx.createBiquadFilter();
+            noiseLP.type = 'lowpass';
+            noiseLP.frequency.setValueAtTime(1400, now);
+            noiseLP.frequency.exponentialRampToValueAtTime(180, now+0.7);
+            const noiseGain = audioCtx.createGain();
+            noiseGain.gain.setValueAtTime(1.1, now);
+            noiseGain.gain.exponentialRampToValueAtTime(0.001, now+0.72);
+            noise.connect(noiseLP).connect(noiseGain).connect(masterGain);
+            noise.start(now);
+
+            const squelch = audioCtx.createOscillator();
+            squelch.type = 'sine';
+            squelch.frequency.setValueAtTime(140 + Math.random()*60, now);
+            squelch.frequency.exponentialRampToValueAtTime(38, now + 0.58);
+            const sqGain = audioCtx.createGain();
+            sqGain.gain.setValueAtTime(1.4, now);
+            sqGain.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+            squelch.connect(sqGain).connect(masterGain);
+            squelch.start(now);
+            squelch.stop(now+0.7);
+
+            for (let i = 0; i < 8; i++) {
+                setTimeout(() => {
+                    const bub = audioCtx.createOscillator();
+                    bub.type = 'sine';
+                    bub.frequency.value = 620 + Math.random()*1100;
+                    const bg = audioCtx.createGain();
+                    bg.gain.setValueAtTime(0.35, audioCtx.currentTime);
+                    bg.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.09);
+                    bub.connect(bg).connect(masterGain);
+                    bub.start();
+                    bub.stop(audioCtx.currentTime + 0.11);
+                }, i * 45 + Math.random()*30);
+            }
+        }
+
+        // Canvas Animation
+        let animFrame = 0;
+        function animate() {
+            animFrame++;
+            const w = canvas.width;
+            const h = canvas.height;
+            
+            ctx.fillStyle = '#040812';
+            ctx.fillRect(0, 0, w, h);
+
+            let x = 80, y = 150, spacing = Math.min(115, (w - 160) / Math.max(vm.ledger.length, 1));
+            const displayCount = Math.min(vm.ledger.length, Math.floor((w - 160) / spacing) + 1);
+
+            for (let i = 0; i < displayCount; i++) {
+                const entry = vm.ledger[i];
+                const hue = (i * 23) % 360;
+                
+                if (i > 0) {
+                    ctx.strokeStyle = `hsla(${hue}, 70%, 50%, 0.35)`;
+                    ctx.lineWidth = 4;
+                    for (let t = 0; t < 6; t++) {
+                        ctx.beginPath();
+                        ctx.moveTo(x - 38, y + Math.sin(animFrame * 0.07 + i + t) * 9);
+                        ctx.lineTo(x - spacing + 32, y - 35 + Math.sin(animFrame * 0.05 + t) * 6);
+                        ctx.stroke();
+                    }
+                }
+
+                ctx.fillStyle = `hsl(${hue}, 75%, 50%)`;
+                ctx.beginPath();
+                ctx.arc(x, y, 25, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = 'white';
+                ctx.beginPath();
+                ctx.arc(x + 7, y - 5, 7, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = 'black';
+                ctx.beginPath();
+                ctx.arc(x + 7.5, y - 4, 3.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = 'white';
+                ctx.font = '9px monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText(entry.squid_id.substring(0, 19) + '...', x, y + 42);
+                ctx.font = '12px monospace';
+                ctx.fillText('#' + entry.tick, x, y + 62);
+
+                x += spacing;
+                if (x > w - 90) { x = 80; y += 155; }
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        // Update UI
+        function updateUI() {
+            // Update stats
+            document.querySelector('.grid-cols-4 .text-cyan-300').textContent = vm.ledger.length;
+            document.querySelector('.grid-cols-4 .text-purple-300').textContent = vm.incarnation;
+            document.querySelector('.grid-cols-4 .text-green-300').textContent = Object.keys(vm.spherai).length;
+            
+            // Update state badge
+            const stateBadge = document.querySelector('.px-4.py-2.rounded');
+            stateBadge.textContent = vm.state.toUpperCase();
+            stateBadge.className = `px-4 py-2 rounded border-2 font-bold ${vm.state === 'sighted' ? 'border-green-500 text-green-400' : 'border-cyan-500 text-cyan-400'}`;
+
+            // Update ledger
+            ledgerContainer.innerHTML = vm.ledger.slice(-5).reverse().map(entry => `
+                <div class="p-3 bg-slate-950/70 rounded border border-cyan-500/30 text-xs">
+                    <div class="text-cyan-300 truncate mb-1">${entry.squid_id.substring(0, 40)}...</div>
+                    <div class="text-yellow-400/70 mb-1">${entry.vector} • G:${entry.gravity?.toFixed(1) || '1.0'}</div>
+                    <div class="text-gray-400 truncate">${entry.delta_summary}</div>
+                    ${entry.sphera ? `<div class="text-purple-400 text-[10px] mt-1">→ ${entry.sphera}</div>` : ''}
+                </div>
+            `).join('');
+        }
+
+        // Event Listeners
+        document.getElementById('tickButton').addEventListener('click', () => {
+            const summary = messageInput.value.trim() || `Tick ${vm.tickCount + 1}`;
+            vm.tick(summary);
+            playSquish();
+            messageInput.value = '';
+            updateUI();
+        });
+
+        messageInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                document.getElementById('tickButton').click();
+            }
+        });
+
+        document.getElementById('spawnButton').addEventListener('click', () => {
+            const name = prompt('Sphera name:');
+            if (!name) return;
+            const purpose = prompt('Purpose (optional):') || `Sphera: ${name}`;
+            vm.spawnSphera(name, purpose, 'A4');
+            playSquish();
+            updateUI();
+        });
+
+        document.getElementById('checkpointButton').addEventListener('click', () => {
+            const inc = vm.checkpoint();
+            updateUI();
+            alert(`Checkpoint ${inc} created`);
+        });
+
+        document.getElementById('exportButton').addEventListener('click', () => {
+            const data = JSON.stringify(vm.export(), null, 2);
+            exportData.textContent = data;
+            exportContainer.classList.remove('hidden');
+            navigator.clipboard.writeText(data);
+        });
+
+        document.getElementById('validateButton').addEventListener('click', () => {
+            const ok = vm.validate();
+            alert(ok ? '✅ LEDGER VALID' : '❌ TAMPER DETECTED');
+        });
+
+        document.getElementById('copyButton').addEventListener('click', () => {
+            navigator.clipboard.writeText(exportData.textContent);
+            alert('Copied!');
+        });
+
+        volumeSlider.addEventListener('input', (e) => {
+            volumeValue.textContent = e.target.value;
+            if (masterGain) {
+                masterGain.gain.value = e.target.value / 140;
+            }
+        });
+
+        // Resize canvas
+        function resizeCanvas() {
+            canvas.width = canvas.offsetWidth;
+            canvas.height = 400;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // Start animation
+        animate();
+        updateUI();
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            if (e.key.toLowerCase() === 't' && document.activeElement !== messageInput) {
+                document.getElementById('tickButton').click();
+            }
+            if (e.key.toLowerCase() === 'e') {
+                document.getElementById('exportButton').click();
+            }
+            if (e.key.toLowerCase() === 's') {
+                document.getElementById('spawnButton').click();
+            }
+        });
+
+        // Initialize audio on first user interaction
+        document.body.addEventListener('click', initAudio, { once: true });
+    </script>
+</body>
+</html>

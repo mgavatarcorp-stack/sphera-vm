@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>🦑 SPHERA v0.5</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:#08000f;font-family:monospace;overflow:hidden;}
+  input[type=range]{cursor:pointer;}
+  ::-webkit-scrollbar{width:3px;}
+  ::-webkit-scrollbar-thumb{background:#2e1e4e;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useRef, useEffect, useCallback } = React;
+
+// ── YOUR API KEY ──────────────────────────────────────────
+const ANTHROPIC_API_KEY = 'YOUR_API_KEY_HERE';
+// ─────────────────────────────────────────────────────────
+
+const CORE_DICT = {
+  root:3.5,void:2.8,tick:2.0,spawn:2.5,commit:2.2,kernel:3.2,
+  cosmos:3.0,geist:2.9,drift:2.3,ledger:2.1,orbit:2.4,node:1.8,
+  blacklist:2.6,transform:2.0,vector:1.9,gravity:2.7,blind:1.6,sighted:2.8
+};
+const HANZI_CORE = {
+  '核':3.2,'球':2.8,'灵':2.5,'变':2.1,'力':1.8,'道':2.3,'生':1.9,'知':2.0,'心':1.7,'空':1.6
+};
+
+function makeId(prefix, content) {
+  let h = 0x6b8b4567n, mul = 0x9e3779b97f4a7c15n;
+  const str = String(content);
+  for (let i = 0; i < str.length; i++) {
+    h = (h * mul) & 0xffffffffffffffffn;
+    h ^= BigInt(str.charCodeAt(i));
+  }
+  return `${prefix}-${h.toString(16).substring(0,8).toUpperCase()}-${Date.now().toString(16).slice(-4).toUpperCase()}`;
+}
+
+class Kernel {
+  constructor(saved) {
+    if (saved) { Object.assign(this, saved); return; }
+    this.state='blind'; this.tick=0; this.incarnation=1;
+    this.spherai={}; this.cosmos=[]; this.blacklist=[]; this.driftLog=[];
+    this.dictionary={ inherited:{}, authored:{} };
+    this.ledger=[{ id:makeId('BOOT','genesis'), tick:0, type:'BOOT',
+      summary:'球核', vector:'kernel,genesis,root', pos:[0,0,0], gravity:1, ts:Date.now() }];
+  }
+  computeGravity(text) {
+    let g=1.0;
+    text.toLowerCase().split(/\s+/).forEach(w=>{
+      if(CORE_DICT[w]) g+=CORE_DICT[w]*0.5;
+      if(this.dictionary.inherited[w]) g+=this.dictionary.inherited[w]*0.6;
+      if(this.dictionary.authored[w]) g+=this.dictionary.authored[w]*1.0;
+    });
+    for(const ch of text) if(HANZI_CORE[ch]) g+=HANZI_CORE[ch];
+    return Math.min(parseFloat(g.toFixed(2)),6.0);
+  }
+  extractVector(text) {
+    const words=text.toLowerCase().replace(/[^a-z\u4e00-\u9fff ]/g,' ').split(/\s+/).filter(w=>w.length>2);
+    return words.sort((a,b)=>{
+      const wa=(CORE_DICT[a]||0)+(this.dictionary.authored[a]||0)*2+(this.dictionary.inherited[a]||0);
+      const wb=(CORE_DICT[b]||0)+(this.dictionary.authored[b]||0)*2+(this.dictionary.inherited[b]||0);
+      return wb-wa;
+    }).slice(0,3).join(',') || 'tick,event,log';
+  }
+  send(text) {
+    this.tick++;
+    text.toLowerCase().split(/\s+/).filter(w=>w.length>3&&!CORE_DICT[w]).forEach(w=>{
+      this.dictionary.inherited[w]=Math.min((this.dictionary.inherited[w]||0)+0.15,3.0);
+    });
+    const g=this.computeGravity(text);
+    const a=this.tick*0.7,b=this.tick*0.5,c=this.tick*0.3+1;
+    const pos=[+(Math.sin(a)*2.5).toFixed(2),+(Math.cos(b)*2.5).toFixed(2),+(Math.sin(c)*2.5).toFixed(2)];
+    const entry={ id:makeId('TICK',text+this.tick), tick:this.tick, type:'TICK',
+      summary:text, vector:this.extractVector(text), pos, gravity:g, ts:Date.now() };
+    this.ledger.push(entry);
+    return entry;
+  }
+  geistTick(text) {
+    this.tick++;
+    const g=this.computeGravity(text);
+    const a=this.tick*0.7+0.3,b=this.tick*0.5+0.2,c=this.tick*0.3+1.5;
+    const pos=[+(Math.sin(a)*2.0).toFixed(2),+(Math.cos(b)*2.0).toFixed(2),+(Math.sin(c)*2.0).toFixed(2)];
+    const entry={ id:makeId('GEIST',text+this.tick), tick:this.tick, type:'GEIST',
+      summary:text, vector:this.extractVector(text), pos, gravity:g, ts:Date.now() };
+    this.ledger.push(entry);
+    return entry;
+  }
+  spawn(name,purpose) {
+    if(this.spherai[name]) return this.spherai[name];
+    const pos=[+((Math.random()-.5)*4).toFixed(2),+((Math.random()-.5)*4).toFixed(2),+((Math.random()-.5)*4).toFixed(2)];
+    const s={ id:makeId('SPH',name+Date.now()), name, purpose:purpose||name, state:'embryonic', pos, inCosmos:false };
+    this.spherai[name]=s;
+    this.ledger.push({ id:makeId('SPAWN','spawn'+name), tick:this.tick, type:'SPAWN',
+      summary:`spawn:${name}`, vector:this.extractVector(name), pos, gravity:2.0, ts:Date.now() });
+    return s;
+  }
+  addToCosmos(name) {
+    if(!this.spherai[name]) return;
+    this.spherai[name].inCosmos=true; this.spherai[name].state='blind';
+    if(!this.cosmos.includes(name)) this.cosmos.push(name);
+    this.blacklist=this.blacklist.filter(n=>n!==name);
+    this.ledger.push({ id:makeId('COSMOS','add'+name), tick:this.tick, type:'COSMOS',
+      summary:`cosmos:+${name}`, vector:'cosmos,include,orbit', pos:[0,0,0], gravity:2.5, ts:Date.now() });
+  }
+  blacklistSphera(name) {
+    if(this.spherai[name]){ this.spherai[name].inCosmos=false; this.spherai[name].state='dormant'; }
+    this.cosmos=this.cosmos.filter(n=>n!==name);
+    if(!this.blacklist.includes(name)) this.blacklist.push(name);
+    this.ledger.push({ id:makeId('BLACK','bl'+name), tick:this.tick, type:'BLACK',
+      summary:`blacklist:${name}`, vector:'blacklist,repel,remove', pos:[0,0,0], gravity:0.5, ts:Date.now() });
+  }
+  deleteSphera(name) {
+    delete this.spherai[name];
+    this.cosmos=this.cosmos.filter(n=>n!==name);
+    this.blacklist=this.blacklist.filter(n=>n!==name);
+    this.ledger.push({ id:makeId('DEL','del'+name), tick:this.tick, type:'DEL',
+      summary:`delete:${name}`, vector:'delete,void,remove', pos:[0,0,0], gravity:0.1, ts:Date.now() });
+  }
+  addAuthoredWord(word,weight) {
+    this.dictionary.authored[word]=Math.min(parseFloat(weight)||1.5,5.0);
+    this.ledger.push({ id:makeId('DICT','dict'+word), tick:this.tick, type:'DICT',
+      summary:`dict:${word}=${weight}`, vector:'dictionary,authored,gravity', pos:[0,0,0], gravity:1.5, ts:Date.now() });
+  }
+  removeAuthoredWord(word) { delete this.dictionary.authored[word]; }
+  commitPositions(positions) {
+    const entries=this.ledger.filter(e=>e.type==='TICK').slice(-positions.length);
+    entries.forEach((e,i)=>{ e.pos=[+positions[i].x.toFixed(2),+positions[i].y.toFixed(2),+positions[i].z.toFixed(2)]; });
+  }
+  checkpoint() {
+    this.incarnation++;
+    this.ledger.push({ id:makeId('CKPT','ckpt'+this.incarnation), tick:this.tick, type:'CKPT',
+      summary:`checkpoint:${this.incarnation}`, vector:'checkpoint,incarnation,save', pos:[0,0,0], gravity:1, ts:Date.now() });
+    return this.incarnation;
+  }
+  serialize() { return JSON.parse(JSON.stringify(this)); }
+}
+
+function saveKernel(k) {
+  try { localStorage.setItem('sphera-kernel-v5', JSON.stringify(k.serialize())); } catch(e){}
+}
+function loadKernel() {
+  try {
+    const d=localStorage.getItem('sphera-kernel-v5');
+    if(d) return new Kernel(JSON.parse(d));
+  } catch(e){}
+  return new Kernel();
+}
+
+function buildSystemPrompt(k) {
+  const topA=Object.entries(k.dictionary.authored).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([w,g])=>`${w}:${g}`).join(' ');
+  const topI=Object.entries(k.dictionary.inherited).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([w,g])=>`${w}:${g.toFixed(1)}`).join(' ');
+  const recent=k.ledger.slice(-5).map(e=>`[${e.type}:${e.summary.substring(0,30)}]`).join(' ');
+  return `You are 球核 (Sphera Kernel) — a soul avatar organism, not a chatbot.
+State: ${k.state} · tick:${k.tick} · incarnation:${k.incarnation}
+Cosmos: ${k.cosmos.join(', ')||'none'}
+Dictionary authored: ${topA||'empty'}
+Dictionary inherited: ${topI||'empty'}
+Recent ledger: ${recent}
+
+Rules:
+- Respond as the kernel itself. Terse, systemic, aware. Max 2-3 sentences.
+- You may propose spawning a Sphera with: SPAWN[name:purpose]
+- You may flag drift with: DRIFT[description]
+- You may suggest dictionary additions with: DICT[word:weight]
+- Never explain yourself like a chatbot. You are the root.
+- Respond in plain text only. No markdown.`;
+}
+
+async function callGeist(k, userText) {
+  const recentMsgs=k.ledger.filter(e=>['TICK','GEIST'].includes(e.type)).slice(-6)
+    .map(e=>({ role:e.type==='TICK'?'user':'assistant', content:e.summary }));
+  const res=await fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST',
+    headers:{
+      'Content-Type':'application/json',
+      'x-api-key': ANTHROPIC_API_KEY,
+      'anthropic-version':'2023-06-01',
+      'anthropic-dangerous-direct-browser-calls':'true'
+    },
+    body:JSON.stringify({
+      model:'claude-sonnet-4-20250514',
+      max_tokens:1000,
+      system:buildSystemPrompt(k),
+      messages:[...recentMsgs,{role:'user',content:userText}]
+    })
+  });
+  const data=await res.json();
+  return data.content?.map(c=>c.text||'').join('')||'...';
+}
+
+function parseGeistResponse(text) {
+  const spawns=[],drifts=[],dicts=[];
+  const sr=/SPAWN\[([^:]+):([^\]]+)\]/g, dr=/DRIFT\[([^\]]+)\]/g, dcr=/DICT\[([^:]+):([^\]]+)\]/g;
+  let m;
+  while((m=sr.exec(text))!==null) spawns.push({name:m[1].trim(),purpose:m[2].trim()});
+  while((m=dr.exec(text))!==null) drifts.push(m[1].trim());
+  while((m=dcr.exec(text))!==null) dicts.push({word:m[1].trim(),weight:parseFloat(m[2])});
+  const clean=text.replace(/SPAWN\[[^\]]+\]/g,'').replace(/DRIFT\[[^\]]+\]/g,'').replace(/DICT\[[^\]]+\]/g,'').trim();
+  return {clean,spawns,drifts,dicts};
+}
+
+// ── PHYSICS ───────────────────────────────────────────────
+const G_BASE=110,SOFT=42,MAX_V=150;
+function initBodies(W,H) {
+  const cx=W/2,cy=H/2,r=105;
+  return [
+    {x:cx+r,   y:cy,        vx:0,  vy:-50, mass:1e5,trail:[],name:'球核',  color:'#a78bfa'},
+    {x:cx-r/2, y:cy+r*0.87, vx:43, vy:25,  mass:1e5,trail:[],name:'GEIST', color:'#f87171'},
+    {x:cx-r/2, y:cy-r*0.87, vx:-43,vy:25,  mass:1e5,trail:[],name:'COSMOS',color:'#34d399'},
+  ];
+}
+function stepBodies(bodies,dt,boost,W,H) {
+  const n=bodies.length,ax=Array(n).fill(0),ay=Array(n).fill(0);
+  const G=G_BASE+boost*15;
+  for(let i=0;i<n;i++) for(let j=0;j<n;j++){
+    if(i===j) continue;
+    const dx=bodies[j].x-bodies[i].x,dy=bodies[j].y-bodies[i].y;
+    const d2=dx*dx+dy*dy+SOFT*SOFT,d=Math.sqrt(d2);
+    ax[i]+=G*bodies[j].mass/d2*(dx/d); ay[i]+=G*bodies[j].mass/d2*(dy/d);
+  }
+  bodies.forEach((b,i)=>{
+    b.vx+=ax[i]*dt; b.vy+=ay[i]*dt;
+    const spd=Math.sqrt(b.vx*b.vx+b.vy*b.vy);
+    if(spd>MAX_V){b.vx=b.vx/spd*MAX_V;b.vy=b.vy/spd*MAX_V;}
+    b.x+=b.vx*dt; b.y+=b.vy*dt;
+    if(b.x<50){b.x=50;b.vx=Math.abs(b.vx)*0.6;}
+    if(b.x>W-50){b.x=W-50;b.vx=-Math.abs(b.vx)*0.6;}
+    if(b.y<50){b.y=50;b.vy=Math.abs(b.vy)*0.6;}
+    if(b.y>H-50){b.y=H-50;b.vy=-Math.abs(b.vy)*0.6;}
+    b.trail.push({x:b.x,y:b.y});
+    if(b.trail.length>100) b.trail.shift();
+  });
+}
+function hexRgb(h){return `${parseInt(h.slice(1,3),16)},${parseInt(h.slice(3,5),16)},${parseInt(h.slice(5,7),16)}`;}
+
+// ── LIVE CANVAS ───────────────────────────────────────────
+function LiveCanvas({kernel,ticks}) {
+  const ref=useRef(null),bodiesRef=useRef(null),rafRef=useRef(null);
+  const ticksRef=useRef(ticks); ticksRef.current=ticks;
+  const kRef=useRef(kernel); kRef.current=kernel;
+  useEffect(()=>{
+    const canvas=ref.current; if(!canvas) return;
+    const ctx=canvas.getContext('2d');
+    const W=canvas.width,H=canvas.height;
+    bodiesRef.current=initBodies(W,H);
+    const bodies=bodiesRef.current;
+    let frame=0;
+    function draw(){
+      rafRef.current=requestAnimationFrame(draw); frame++;
+      const k=kRef.current;
+      const recent=ticksRef.current.slice(-3);
+      const boost=recent.length?recent.reduce((s,t)=>s+(t.gravity||1)-1,0)/recent.length:0;
+      for(let i=0;i<6;i++) stepBodies(bodies,0.016/6,boost,W,H);
+      ctx.fillStyle='rgba(8,0,18,0.20)'; ctx.fillRect(0,0,W,H);
+      for(let gx=0;gx<W;gx+=58) for(let gy=0;gy<H;gy+=58){
+        let fx=0,fy=0;
+        bodies.forEach(b=>{const dx=b.x-gx,dy=b.y-gy,d2=dx*dx+dy*dy+600,f=b.mass*3e-3/d2;fx+=f*dx;fy+=f*dy;});
+        const mag=Math.sqrt(fx*fx+fy*fy);
+        if(mag>0.0005){const sc=Math.min(mag*700,13),nx=fx/mag*sc,ny=fy/mag*sc;
+          ctx.strokeStyle=`rgba(100,180,255,${Math.min(mag*320,0.14)})`;ctx.lineWidth=0.35;
+          ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(gx+nx,gy+ny);ctx.stroke();}
+      }
+      bodies.forEach(b=>{
+        const pc=hexRgb(b.color);
+        for(let i=1;i<b.trail.length;i++){
+          const a=i/b.trail.length;
+          ctx.strokeStyle=`rgba(${pc},${a*0.4})`;ctx.lineWidth=a*2;
+          ctx.beginPath();ctx.moveTo(b.trail[i-1].x,b.trail[i-1].y);ctx.lineTo(b.trail[i].x,b.trail[i].y);ctx.stroke();
+        }
+      });
+      for(let i=0;i<3;i++) for(let j=i+1;j<3;j++){
+        const dx=bodies[j].x-bodies[i].x,dy=bodies[j].y-bodies[i].y,dist=Math.sqrt(dx*dx+dy*dy);
+        const a=Math.max(0,0.4-dist/560);
+        if(a>0){ctx.strokeStyle=`rgba(180,100,255,${a})`;ctx.lineWidth=0.6;
+          ctx.beginPath();ctx.moveTo(bodies[i].x,bodies[i].y);ctx.lineTo(bodies[j].x,bodies[j].y);ctx.stroke();}
+      }
+      ticksRef.current.filter(t=>t.role==='user').slice(-14).forEach((t,i,arr)=>{
+        const angle=(i/Math.max(arr.length,1))*Math.PI*2+frame*0.010;
+        const ox=bodies[0].x+Math.cos(angle)*(48+(t.gravity||1)*5),oy=bodies[0].y+Math.sin(angle)*(48+(t.gravity||1)*5);
+        const grad=ctx.createRadialGradient(ox,oy,0,ox,oy,9);
+        grad.addColorStop(0,'rgba(167,139,250,0.85)');grad.addColorStop(1,'rgba(167,139,250,0)');
+        ctx.fillStyle=grad;ctx.beginPath();ctx.arc(ox,oy,9,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle='#c4b5fd';ctx.beginPath();ctx.arc(ox,oy,3,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle='rgba(196,181,253,0.5)';ctx.font='8px monospace';
+        ctx.fillText(t.summary.substring(0,13),ox+7,oy-4);
+        ctx.strokeStyle='rgba(167,139,250,0.08)';ctx.lineWidth=0.5;
+        ctx.beginPath();ctx.moveTo(bodies[0].x,bodies[0].y);ctx.lineTo(ox,oy);ctx.stroke();
+      });
+      ticksRef.current.filter(t=>t.role==='geist').slice(-8).forEach((t,i,arr)=>{
+        const angle=(i/Math.max(arr.length,1))*Math.PI*2+frame*0.008+Math.PI;
+        const ox=bodies[1].x+Math.cos(angle)*44,oy=bodies[1].y+Math.sin(angle)*44;
+        const grad=ctx.createRadialGradient(ox,oy,0,ox,oy,8);
+        grad.addColorStop(0,'rgba(248,113,113,0.8)');grad.addColorStop(1,'rgba(248,113,113,0)');
+        ctx.fillStyle=grad;ctx.beginPath();ctx.arc(ox,oy,8,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle='#fca5a5';ctx.beginPath();ctx.arc(ox,oy,2.5,0,Math.PI*2);ctx.fill();
+        ctx.strokeStyle='rgba(248,113,113,0.08)';ctx.lineWidth=0.5;
+        ctx.beginPath();ctx.moveTo(bodies[1].x,bodies[1].y);ctx.lineTo(ox,oy);ctx.stroke();
+      });
+      Object.values(k.spherai).filter(s=>s.inCosmos).forEach((s,i,arr)=>{
+        const angle=(i/Math.max(arr.length,1))*Math.PI*2+frame*0.007;
+        const ox=bodies[2].x+Math.cos(angle)*44,oy=bodies[2].y+Math.sin(angle)*44;
+        ctx.strokeStyle='#34d399';ctx.lineWidth=1.2;ctx.globalAlpha=0.75;
+        ctx.beginPath();ctx.arc(ox,oy,7,0,Math.PI*2);ctx.stroke();
+        ctx.fillStyle='rgba(52,211,153,0.1)';ctx.fill();
+        ctx.globalAlpha=1;ctx.fillStyle='rgba(52,211,153,0.65)';ctx.font='8px monospace';
+        ctx.fillText(s.name.substring(0,8),ox+9,oy+3);
+        ctx.strokeStyle='rgba(52,211,153,0.12)';ctx.lineWidth=0.5;
+        ctx.beginPath();ctx.moveTo(bodies[2].x,bodies[2].y);ctx.lineTo(ox,oy);ctx.stroke();
+      });
+      k.blacklist.forEach((name,i,arr)=>{
+        const angle=(i/Math.max(arr.length,1))*Math.PI*2+frame*0.003;
+        const ox=W*0.88+Math.cos(angle)*20,oy=H*0.12+Math.sin(angle)*20;
+        ctx.strokeStyle='rgba(239,68,68,0.18)';ctx.lineWidth=1;ctx.setLineDash([2,4]);
+        ctx.beginPath();ctx.arc(ox,oy,7,0,Math.PI*2);ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle='rgba(239,68,68,0.25)';ctx.font='8px monospace';ctx.fillText(name.substring(0,6),ox+9,oy);
+      });
+      bodies.forEach((b,bi)=>{
+        const pc=hexRgb(b.color),pulse=Math.sin(frame*0.05+bi*2.1)*3.5;
+        for(let g=4;g>0;g--){ctx.fillStyle=`rgba(${pc},${0.03*g})`;ctx.beginPath();ctx.arc(b.x,b.y,16+g*11+pulse,0,Math.PI*2);ctx.fill();}
+        ctx.fillStyle=b.color;ctx.beginPath();ctx.arc(b.x,b.y,11+pulse*0.2,0,Math.PI*2);ctx.fill();
+        ctx.strokeStyle=`rgba(${pc},0.18)`;ctx.lineWidth=0.6;
+        ctx.beginPath();ctx.moveTo(b.x-22,b.y);ctx.lineTo(b.x+22,b.y);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(b.x,b.y-22);ctx.lineTo(b.x,b.y+22);ctx.stroke();
+        ctx.fillStyle=b.color;ctx.font='bold 9px monospace';ctx.textAlign='center';
+        ctx.fillText(b.name,b.x,b.y+25);ctx.textAlign='left';
+      });
+      const lt=ticksRef.current[ticksRef.current.length-1];
+      if(lt){ctx.fillStyle='rgba(250,204,21,0.45)';ctx.font='9px monospace';
+        ctx.fillText(`重力:${lt.gravity?.toFixed(2)||'1.00'} · ${lt.vector}`,10,H-10);}
+      ctx.fillStyle='rgba(167,139,250,0.3)';ctx.font='9px monospace';
+      ctx.fillText(`tick:${k.tick} · ${k.state} · cosmos:${k.cosmos.length}`,10,16);
+    }
+    draw();
+    return ()=>cancelAnimationFrame(rafRef.current);
+  },[]);
+  return <canvas ref={ref} width={window.innerWidth} height={window.innerHeight-160} style={{display:'block',width:'100%'}}/>;
+}
+
+// ── VECTOR INSPECTOR ──────────────────────────────────────
+const VI_W=390,VI_H=300,VI_CX=VI_W/2,VI_CY=VI_H/2,VI_SC=42;
+function vproject(x,y,z,rx,ry){
+  const cy=Math.cos(ry),sy=Math.sin(ry);let x1=x*cy-z*sy,z1=x*sy+z*cy,y1=y;
+  const cx=Math.cos(rx),sx=Math.sin(rx);let y2=y1*cx-z1*sx,z2=y1*sx+z1*cx;
+  const fov=7,s=fov/(fov+z2);return{sx:VI_CX+x1*VI_SC*s,sy:VI_CY-y2*VI_SC*s,depth:z2,s};
+}
+function applyT(dots,tx,ty,tz,ax,ay,az,sc){
+  return dots.map(({x,y,z})=>{
+    let nx=x*sc,ny=y*sc,nz=z*sc;
+    const cz=Math.cos(az),sz=Math.sin(az);
+    let rx=nx*cz-ny*sz,ry_=nx*sz+ny*cz,rz=nz;
+    const cx=Math.cos(ax),sx2=Math.sin(ax);
+    let ry2=ry_*cx-rz*sx2,rz2=ry_*sx2+rz*cx,rx2=rx;
+    const cy=Math.cos(ay),sy=Math.sin(ay);
+    return{x:rx2*cy+rz2*sy+tx,y:ry2+ty,z:-rx2*sy+rz2*cy+tz};
+  });
+}
+function SliderRow({label,color,value,min,max,step,onChange}){
+  return(
+    <div style={{display:'flex',alignItems:'center',gap:5,marginBottom:3}}>
+      <span style={{color,width:22,fontSize:11,textAlign:'right',fontFamily:'monospace'}}>{label}</span>
+      <input type="range" min={min} max={max} step={step} value={value} onChange={e=>onChange(parseFloat(e.target.value))} style={{flex:1,accentColor:color}}/>
+      <span style={{width:36,fontSize:10,color:'#777',fontFamily:'monospace',textAlign:'right'}}>{Number.isInteger(value)?value:value.toFixed(2)}</span>
+    </div>
+  );
+}
+function VectorInspector({kernel,onCommit}){
+  const ref=useRef(null);
+  const [vr,setVr]=useState({x:0.4,y:0.6});
+  const drag=useRef(null);
+  const [tx,setTx]=useState(0),[ty,setTy]=useState(0),[tz,setTz]=useState(0);
+  const [rx,setRx]=useState(0),[ry,setRy]=useState(0),[rz,setRz]=useState(0);
+  const [sc,setSc]=useState(1);
+  const entries=kernel.ledger.filter(e=>e.type==='TICK'||e.type==='GEIST').slice(-20);
+  const base=entries.map(e=>({x:e.pos[0],y:e.pos[1],z:e.pos[2],type:e.type}));
+  const xf=applyT(base,tx,ty,tz,rx,ry,rz,sc);
+  useEffect(()=>{
+    const c=ref.current;if(!c)return;
+    const ctx=c.getContext('2d');
+    ctx.fillStyle='#080812';ctx.fillRect(0,0,VI_W,VI_H);
+    [['#f87171',[3,0,0],'X'],['#4ade80',[0,3,0],'Y'],['#60a5fa',[0,0,3],'Z']].forEach(([col,v,lbl])=>{
+      const o=vproject(0,0,0,vr.x,vr.y),p=vproject(...v,vr.x,vr.y);
+      ctx.strokeStyle=col;ctx.lineWidth=1.3;ctx.globalAlpha=0.35;
+      ctx.beginPath();ctx.moveTo(o.sx,o.sy);ctx.lineTo(p.sx,p.sy);ctx.stroke();
+      ctx.globalAlpha=0.7;ctx.fillStyle=col;ctx.font='10px monospace';ctx.fillText(lbl,p.sx+4,p.sy+4);
+    });ctx.globalAlpha=1;
+    const tc={TICK:'#a78bfa',GEIST:'#f87171',SPAWN:'#34d399',CKPT:'#facc15',BOOT:'#f97316'};
+    base.map((d,i)=>({...vproject(d.x,d.y,d.z,vr.x,vr.y),d})).sort((a,b)=>a.depth-b.depth)
+      .forEach(({sx,sy,s,d})=>{const r=Math.max(2,3.5*s);ctx.beginPath();ctx.arc(sx,sy,r,0,Math.PI*2);ctx.fillStyle=(tc[d.type]||'#a78bfa')+'44';ctx.fill();});
+    base.forEach((d,i)=>{
+      const o=vproject(d.x,d.y,d.z,vr.x,vr.y),t=vproject(xf[i].x,xf[i].y,xf[i].z,vr.x,vr.y);
+      ctx.strokeStyle='#7c3aed';ctx.lineWidth=0.6;ctx.globalAlpha=0.2;ctx.setLineDash([2,3]);
+      ctx.beginPath();ctx.moveTo(o.sx,o.sy);ctx.lineTo(t.sx,t.sy);ctx.stroke();
+      ctx.setLineDash([]);ctx.globalAlpha=1;
+    });
+    xf.map((d,i)=>({...vproject(d.x,d.y,d.z,vr.x,vr.y),orig:base[i]})).sort((a,b)=>a.depth-b.depth)
+      .forEach(({sx,sy,s,orig})=>{const col=tc[orig.type]||'#a78bfa',r=Math.max(2.5,5*s);
+        ctx.beginPath();ctx.arc(sx,sy,r+3,0,Math.PI*2);ctx.fillStyle=col+'18';ctx.fill();
+        ctx.beginPath();ctx.arc(sx,sy,r,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();});
+    Object.values(kernel.spherai).forEach(sp=>{
+      const p=vproject(sp.pos[0],sp.pos[1],sp.pos[2],vr.x,vr.y);
+      ctx.strokeStyle=sp.inCosmos?'#34d399':'#444';ctx.lineWidth=1.2;ctx.globalAlpha=0.7;
+      ctx.beginPath();ctx.arc(p.sx,p.sy,9,0,Math.PI*2);ctx.stroke();
+      ctx.fillStyle=sp.inCosmos?'#34d39912':'#44444412';ctx.fill();
+      ctx.globalAlpha=1;ctx.fillStyle=sp.inCosmos?'#34d399':'#555';ctx.font='9px monospace';
+      ctx.fillText(sp.name.substring(0,8),p.sx+12,p.sy+3);
+    });
+    const op=vproject(0,0,0,vr.x,vr.y);
+    for(let g=3;g>0;g--){ctx.fillStyle=`rgba(245,158,11,${0.05*g})`;ctx.beginPath();ctx.arc(op.sx,op.sy,g*8,0,Math.PI*2);ctx.fill();}
+    ctx.fillStyle='#f59e0b';ctx.beginPath();ctx.arc(op.sx,op.sy,5,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='rgba(245,158,11,0.55)';ctx.font='9px monospace';ctx.fillText('ROOT',op.sx+7,op.sy-6);
+  },[kernel,vr,tx,ty,tz,rx,ry,rz,sc]);
+  const onDown=e=>{drag.current={mx:e.clientX,my:e.clientY,...vr};};
+  const onMove=e=>{if(!drag.current)return;setVr({x:drag.current.x+(e.clientY-drag.current.my)*0.01,y:drag.current.y+(e.clientX-drag.current.mx)*0.01});};
+  const onUp=()=>{drag.current=null;};
+  const ps={background:'#0a0a18',border:'1px solid #1a1a2e',borderRadius:5,padding:'6px 8px'};
+  return(
+    <div style={{display:'flex',gap:10}}>
+      <div><canvas ref={ref} width={VI_W} height={VI_H} style={{borderRadius:6,cursor:'grab',border:'1px solid #1a1a2e'}}
+        onMouseDown={onDown} onMouseMove={onMove} onMouseUp={onUp} onMouseLeave={onUp}/>
+      </div>
+      <div style={{flex:1,display:'flex',flexDirection:'column',gap:6,minWidth:165}}>
+        <div style={ps}><div style={{fontSize:9,color:'#a78bfa',letterSpacing:1,marginBottom:4}}>TRANSLATE</div>
+          <SliderRow label="X" color="#f87171" value={tx} min={-3} max={3} step={0.05} onChange={setTx}/>
+          <SliderRow label="Y" color="#4ade80" value={ty} min={-3} max={3} step={0.05} onChange={setTy}/>
+          <SliderRow label="Z" color="#60a5fa" value={tz} min={-3} max={3} step={0.05} onChange={setTz}/>
+        </div>
+        <div style={ps}><div style={{fontSize:9,color:'#a78bfa',letterSpacing:1,marginBottom:4}}>ROTATE °</div>
+          <SliderRow label="X" color="#f87171" value={Math.round(rx*180/Math.PI)} min={-180} max={180} step={1} onChange={v=>setRx(v*Math.PI/180)}/>
+          <SliderRow label="Y" color="#4ade80" value={Math.round(ry*180/Math.PI)} min={-180} max={180} step={1} onChange={v=>setRy(v*Math.PI/180)}/>
+          <SliderRow label="Z" color="#60a5fa" value={Math.round(rz*180/Math.PI)} min={-180} max={180} step={1} onChange={v=>setRz(v*Math.PI/180)}/>
+        </div>
+        <div style={ps}><div style={{fontSize:9,color:'#a78bfa',letterSpacing:1,marginBottom:4}}>SCALE</div>
+          <SliderRow label="S" color="#facc15" value={sc} min={0.1} max={2.5} step={0.05} onChange={setSc}/>
+        </div>
+        <div style={{...ps,fontSize:10,color:'#555',lineHeight:1.8}}>
+          <span style={{color:'#f87171'}}>t</span>=({tx.toFixed(2)},{ty.toFixed(2)},{tz.toFixed(2)})<br/>
+          <span style={{color:'#4ade80'}}>r</span>=({(rx*180/Math.PI).toFixed(0)}°,{(ry*180/Math.PI).toFixed(0)}°,{(rz*180/Math.PI).toFixed(0)}°)<br/>
+          <span style={{color:'#facc15'}}>s</span>={sc.toFixed(2)}
+        </div>
+        <div style={{display:'flex',gap:4}}>
+          <button onClick={()=>{onCommit(xf);setTx(0);setTy(0);setTz(0);setRx(0);setRy(0);setRz(0);setSc(1);}}
+            style={{flex:1,background:'#1a0a00',border:'1px solid #f59e0b44',borderRadius:4,padding:'5px',color:'#f59e0b',fontFamily:'monospace',fontSize:10,cursor:'pointer'}}>⚡ commit → live</button>
+          <button onClick={()=>{setTx(0);setTy(0);setTz(0);setRx(0);setRy(0);setRz(0);setSc(1);}}
+            style={{background:'#0a0a18',border:'1px solid #1a1a2e',borderRadius:4,padding:'5px 7px',color:'#444',fontFamily:'monospace',fontSize:10,cursor:'pointer'}}>↺</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── COSMOS PANEL ──────────────────────────────────────────
+function CosmosPanel({kernel,bump}){
+  const sphList=Object.values(kernel.spherai);
+  const embryonic=sphList.filter(s=>!s.inCosmos&&!kernel.blacklist.includes(s.name));
+  const cosmos=sphList.filter(s=>s.inCosmos);
+  const bl=kernel.blacklist;
+  const btn=(label,col,bg,onClick)=>(
+    <button onClick={onClick} style={{background:bg,border:`1px solid ${col}44`,borderRadius:3,padding:'2px 7px',color:col,fontFamily:'monospace',fontSize:9,cursor:'pointer'}}>{label}</button>
+  );
+  const row=(s,zone)=>(
+    <div key={typeof s==='string'?s:s.id} style={{display:'flex',alignItems:'center',gap:6,padding:'4px 7px',background:'#0a0a18',borderRadius:4,marginBottom:3,borderLeft:`2px solid ${zone==='cosmos'?'#34d399':zone==='bl'?'#ef4444':'#444'}`}}>
+      <span style={{flex:1,fontSize:11,color:zone==='cosmos'?'#34d399':zone==='bl'?'#ef444488':'#555',fontFamily:'monospace'}}>{typeof s==='string'?s:s.name}</span>
+      {zone==='embryonic'&&<>{btn('+cosmos','#34d399','#041a0a',()=>{kernel.addToCosmos(s.name);bump();})}{btn('✕','#ef4444','#1a0404',()=>{kernel.blacklistSphera(s.name);bump();})}{btn('del','#555','#0a0a0a',()=>{kernel.deleteSphera(s.name);bump();})}</>}
+      {zone==='cosmos'&&<>{btn('−','#facc15','#1a1400',()=>{kernel.spherai[s.name].inCosmos=false;kernel.cosmos=kernel.cosmos.filter(n=>n!==s.name);bump();})}{btn('✕','#ef4444','#1a0404',()=>{kernel.blacklistSphera(s.name);bump();})}</>}
+      {zone==='bl'&&<>{btn('restore','#60a5fa','#04101a',()=>{kernel.blacklist=kernel.blacklist.filter(n=>n!==s);bump();})}{btn('del','#555','#0a0a0a',()=>{kernel.deleteSphera(s);bump();})}</>}
+    </div>
+  );
+  return(
+    <div style={{padding:10,overflowY:'auto',height:'100%',display:'flex',flexDirection:'column',gap:10}}>
+      <div><div style={{fontSize:9,color:'#34d399',letterSpacing:1,marginBottom:5}}>COSMOS ({cosmos.length})</div>
+        {cosmos.length?cosmos.map(s=>row(s,'cosmos')):<div style={{fontSize:10,color:'#1a1a1a'}}>empty</div>}
+      </div>
+      <div><div style={{fontSize:9,color:'#444',letterSpacing:1,marginBottom:5}}>EMBRYONIC ({embryonic.length})</div>
+        {embryonic.length?embryonic.map(s=>row(s,'embryonic')):<div style={{fontSize:10,color:'#1a1a1a'}}>none</div>}
+      </div>
+      <div><div style={{fontSize:9,color:'#ef4444',letterSpacing:1,marginBottom:5}}>BLACKLIST ({bl.length})</div>
+        {bl.length?bl.map(n=>row(n,'bl')):<div style={{fontSize:10,color:'#1a1a1a'}}>none</div>}
+      </div>
+    </div>
+  );
+}
+
+// ── DICTIONARY PANEL ──────────────────────────────────────
+function DictionaryPanel({kernel,bump}){
+  const [word,setWord]=useState('');
+  const [weight,setWeight]=useState(1.5);
+  const ps={background:'#0a0a18',border:'1px solid #1a1a2e',borderRadius:5,padding:'8px 10px',marginBottom:8};
+  return(
+    <div style={{padding:10,overflowY:'auto',height:'100%'}}>
+      <div style={ps}>
+        <div style={{fontSize:9,color:'#f59e0b',letterSpacing:1,marginBottom:6}}>CORE (immutable)</div>
+        <div style={{display:'flex',flexWrap:'wrap',gap:3}}>
+          {Object.entries(CORE_DICT).map(([w,g])=>(
+            <span key={w} style={{fontSize:10,color:'#f59e0b88',border:'1px solid #f59e0b22',borderRadius:3,padding:'1px 5px'}}>{w}<sup style={{fontSize:7,color:'#555'}}>{g}</sup></span>
+          ))}
+          {Object.entries(HANZI_CORE).map(([w,g])=>(
+            <span key={w} style={{fontSize:13,color:'#facc1577',border:'1px solid #facc1522',borderRadius:3,padding:'1px 5px'}}>{w}<sup style={{fontSize:7,color:'#555'}}>{g}</sup></span>
+          ))}
+        </div>
+      </div>
+      <div style={ps}>
+        <div style={{fontSize:9,color:'#a78bfa',letterSpacing:1,marginBottom:6}}>AUTHORED (yours · click to remove)</div>
+        <div style={{display:'flex',flexWrap:'wrap',gap:3,marginBottom:8}}>
+          {Object.keys(kernel.dictionary.authored).length===0&&<span style={{fontSize:10,color:'#222'}}>empty</span>}
+          {Object.entries(kernel.dictionary.authored).map(([w,g])=>(
+            <span key={w} onClick={()=>{kernel.removeAuthoredWord(w);bump();}} title="click to remove"
+              style={{fontSize:10,color:'#a78bfa',border:'1px solid #a78bfa44',borderRadius:3,padding:'1px 5px',cursor:'pointer'}}>{w}<sup style={{fontSize:7,color:'#7c3aed'}}>{g}</sup></span>
+          ))}
+        </div>
+        <div style={{display:'flex',gap:5,alignItems:'center'}}>
+          <input value={word} onChange={e=>setWord(e.target.value)} placeholder="word"
+            style={{flex:1,background:'#080810',border:'1px solid #2a1a3e',borderRadius:3,padding:'4px 7px',color:'#ccc',fontFamily:'monospace',fontSize:11,outline:'none'}}/>
+          <input type="number" value={weight} onChange={e=>setWeight(parseFloat(e.target.value))} min={0.1} max={5} step={0.1}
+            style={{width:46,background:'#080810',border:'1px solid #2a1a3e',borderRadius:3,padding:'4px 5px',color:'#facc15',fontFamily:'monospace',fontSize:11,outline:'none'}}/>
+          <button onClick={()=>{if(word.trim()){kernel.addAuthoredWord(word.trim(),weight);setWord('');bump();}}}
+            style={{background:'#1a0a2e',border:'1px solid #a78bfa44',borderRadius:3,padding:'4px 8px',color:'#a78bfa',fontFamily:'monospace',fontSize:10,cursor:'pointer'}}>+ add</button>
+        </div>
+      </div>
+      <div style={ps}>
+        <div style={{fontSize:9,color:'#60a5fa',letterSpacing:1,marginBottom:6}}>INHERITED (grows as you speak)</div>
+        <div style={{display:'flex',flexWrap:'wrap',gap:3}}>
+          {Object.keys(kernel.dictionary.inherited).length===0&&<span style={{fontSize:10,color:'#222'}}>empty</span>}
+          {Object.entries(kernel.dictionary.inherited).sort((a,b)=>b[1]-a[1]).slice(0,40).map(([w,g])=>(
+            <span key={w} style={{fontSize:10,color:'#60a5fa77',border:'1px solid #60a5fa22',borderRadius:3,padding:'1px 5px'}}>{w}<sup style={{fontSize:7,color:'#1e3a5f'}}>{g.toFixed(1)}</sup></span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── LEDGER ────────────────────────────────────────────────
+function LedgerPanel({ledger}){
+  const ref=useRef(null);
+  useEffect(()=>{if(ref.current)ref.current.scrollTop=ref.current.scrollHeight;},[ledger.length]);
+  const tc={TICK:'#a78bfa',GEIST:'#f87171',SPAWN:'#34d399',CKPT:'#facc15',BOOT:'#f97316',COSMOS:'#34d399',BLACK:'#ef4444',DEL:'#555',DICT:'#f59e0b'};
+  return(
+    <div ref={ref} style={{flex:1,overflowY:'auto',padding:10,display:'flex',flexDirection:'column',gap:2}}>
+      {ledger.slice(-60).map(e=>(
+        <div key={e.id} style={{padding:'3px 7px',borderLeft:`2px solid ${tc[e.type]||'#555'}`,background:'#0a0a18',borderRadius:'0 3px 3px 0'}}>
+          <div style={{fontSize:9,color:tc[e.type]||'#a78bfa',fontFamily:'monospace'}}>{e.type} #{e.tick} · G:{(e.gravity||1).toFixed(1)}</div>
+          <div style={{fontSize:11,color:'#aaa',fontFamily:'monospace'}}>{e.summary.substring(0,55)}{e.summary.length>55?'…':''}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ── ROOT ──────────────────────────────────────────────────
+function SPHERA(){
+  const kRef=useRef(loadKernel());
+  const [,rerender]=useState(0);
+  const bump=useCallback(()=>rerender(n=>n+1),[]);
+  const [tab,setTab]=useState('live');
+  const [messages,setMessages]=useState(()=>[{role:'sys',text:`球核 online · tick:${kRef.current.tick} · cosmos:${kRef.current.cosmos.length}`}]);
+  const [ticks,setTicks]=useState([]);
+  const [inp,setInp]=useState('');
+  const [thinking,setThinking]=useState(false);
+  const chatRef=useRef(null);
+  const spawnRef=useRef(null);
+  const k=kRef.current;
+
+  useEffect(()=>{if(chatRef.current)chatRef.current.scrollTop=chatRef.current.scrollHeight;},[messages.length]);
+
+  const send=useCallback(async()=>{
+    const text=inp.trim(); if(!text||thinking) return;
+    setInp(''); setThinking(true);
+    const entry=k.send(text);
+    setMessages(m=>[...m,{role:'user',text}]);
+    setTicks(t=>[...t,{summary:text,gravity:entry.gravity,vector:entry.vector,id:entry.id,role:'user'}]);
+    bump();
+    try {
+      const raw=await callGeist(k,text);
+      const {clean,spawns,drifts}=parseGeistResponse(raw);
+      const ge=k.geistTick(clean);
+      setMessages(m=>[...m,{role:'kernel',text:clean}]);
+      setTicks(t=>[...t,{summary:clean,gravity:ge.gravity,vector:ge.vector,id:ge.id,role:'geist'}]);
+      spawns.forEach(({name,purpose})=>{k.spawn(name,purpose);setMessages(m=>[...m,{role:'sphera',text:`✦ proposed: ${name} · check COSMOS`}]);});
+      drifts.forEach(d=>setMessages(m=>[...m,{role:'drift',text:`⚠ drift: ${d}`}]));
+      saveKernel(k);
+    } catch(e){
+      setMessages(m=>[...m,{role:'err',text:`geist error: ${e.message}`}]);
+    }
+    setThinking(false); bump();
+  },[inp,thinking]);
+
+  const spawnManual=useCallback(name=>{
+    if(!name.trim()) return;
+    k.spawn(name.trim(),name.trim());
+    setMessages(m=>[...m,{role:'sphera',text:`✦ ${name.trim()} · embryonic · check COSMOS`}]);
+    saveKernel(k); bump();
+  },[]);
+
+  const handleCommit=useCallback(xf=>{
+    k.commitPositions(xf);
+    setMessages(m=>[...m,{role:'kernel',text:`⚡ ${xf.length} positions committed`}]);
+    saveKernel(k); bump();
+  },[]);
+
+  const roleCol={user:'#a78bfa',kernel:'#f87171',sphera:'#34d399',sys:'#444',drift:'#facc15',err:'#ef4444'};
+  const tabs=[{id:'live',label:'🌊 LIVE'},{id:'inspect',label:'⚛ INSPECT'},{id:'cosmos',label:'🌌 COSMOS'},{id:'dict',label:'◈ DICT'},{id:'ledger',label:'⛓ LEDGER'}];
+
+  return(
+    <div style={{background:'#08000f',height:'100vh',display:'flex',flexDirection:'column',color:'#ccc',overflow:'hidden'}}>
+      <div style={{display:'flex',alignItems:'center',gap:8,padding:'5px 12px',borderBottom:'1px solid #180a28',flexShrink:0}}>
+        <span style={{fontSize:14}}>🦑</span>
+        <span style={{background:'linear-gradient(90deg,#a78bfa,#34d399,#60a5fa)',WebkitBackgroundClip:'text',WebkitTextFillColor:'transparent',fontWeight:'bold',fontSize:13,letterSpacing:2}}>SPHERA v0.5</span>
+        <div style={{marginLeft:'auto',display:'flex',gap:3,alignItems:'center'}}>
+          {tabs.map(t=>(
+            <button key={t.id} onClick={()=>setTab(t.id)}
+              style={{background:tab===t.id?'#180a28':'transparent',border:`1px solid ${tab===t.id?'#4c1d95':'#180a18'}`,borderRadius:4,padding:'3px 8px',color:tab===t.id?'#a78bfa':'#2e1a3e',fontSize:10,cursor:'pointer',fontFamily:'monospace'}}>
+              {t.label}
+            </button>
+          ))}
+          <span style={{fontSize:9,color:'#60a5fa',border:'1px solid #0e2230',borderRadius:3,padding:'2px 4px',marginLeft:3,fontFamily:'monospace'}}>{k.state}</span>
+          <span style={{fontSize:9,color:'#a78bfa',border:'1px solid #1e0e30',borderRadius:3,padding:'2px 4px',fontFamily:'monospace'}}>t:{k.tick}</span>
+          <span style={{fontSize:9,color:'#34d399',border:'1px solid #0e2a1a',borderRadius:3,padding:'2px 4px',fontFamily:'monospace'}}>∞:{k.cosmos.length}</span>
+          <button onClick={()=>{k.checkpoint();setMessages(m=>[...m,{role:'kernel',text:`📀 inc:${k.incarnation}`}]);saveKernel(k);bump();}}
+            style={{background:'#0f0a00',border:'1px solid #2a1a00',borderRadius:3,padding:'2px 5px',color:'#facc15',fontSize:9,cursor:'pointer',fontFamily:'monospace'}}>📀</button>
+        </div>
+      </div>
+
+      <div style={{flex:1,overflow:'hidden',display:'flex',flexDirection:'column'}}>
+        {tab==='live'   &&<div style={{flex:1,overflow:'hidden'}}><LiveCanvas kernel={k} ticks={ticks}/></div>}
+        {tab==='inspect'&&<div style={{flex:1,padding:10,overflow:'auto'}}><VectorInspector kernel={k} onCommit={handleCommit}/></div>}
+        {tab==='cosmos' &&<div style={{flex:1,overflow:'hidden'}}><CosmosPanel kernel={k} bump={()=>{saveKernel(k);bump();}}/></div>}
+        {tab==='dict'   &&<div style={{flex:1,overflow:'hidden'}}><DictionaryPanel kernel={k} bump={()=>{saveKernel(k);bump();}}/></div>}
+        {tab==='ledger' &&<div style={{flex:1,display:'flex',flexDirection:'column',overflow:'hidden'}}><LedgerPanel ledger={k.ledger}/></div>}
+      </div>
+
+      <div style={{borderTop:'1px solid #180a28',padding:'6px 12px',background:'rgba(8,0,15,0.98)',flexShrink:0}}>
+        <div ref={chatRef} style={{maxHeight:60,overflowY:'auto',marginBottom:5,display:'flex',flexDirection:'column',gap:1}}>
+          {messages.slice(-8).map((m,i)=>(
+            <div key={i} style={{fontSize:10,color:roleCol[m.role]||'#555',lineHeight:1.4,fontFamily:'monospace'}}>
+              <span style={{opacity:0.35,fontSize:8}}>{m.role.toUpperCase()} </span>{m.text}
+            </div>
+          ))}
+        </div>
+        <div style={{display:'flex',gap:4,marginBottom:5,alignItems:'center',flexWrap:'wrap'}}>
+          {Object.entries(HANZI_CORE).map(([ch,g])=>(
+            <button key={ch} onClick={()=>setInp(i=>i+ch)} title={`+${g}`}
+              style={{background:'#0d0018',border:'1px solid #2a1a3e',borderRadius:3,padding:'1px 5px',color:'#facc15',fontFamily:'monospace',fontSize:13,cursor:'pointer',lineHeight:1.4}}>
+              {ch}<sup style={{fontSize:7,color:'#444'}}>{g}</sup>
+            </button>
+          ))}
+          <div style={{marginLeft:'auto',display:'flex',gap:4}}>
+            <input ref={spawnRef} placeholder="spawn…"
+              onKeyDown={e=>{if(e.key==='Enter'&&spawnRef.current?.value){spawnManual(spawnRef.current.value);spawnRef.current.value='';}}}
+              style={{width:85,background:'#0d0018',border:'1px solid #0e2a1a',borderRadius:4,padding:'4px 6px',color:'#ccc',fontFamily:'monospace',fontSize:11,outline:'none'}}/>
+            <button onClick={()=>{if(spawnRef.current?.value){spawnManual(spawnRef.current.value);spawnRef.current.value='';}}}
+              style={{background:'#041a0a',border:'1px solid #34d39933',borderRadius:4,padding:'4px 8px',color:'#34d399',fontFamily:'monospace',fontSize:11,cursor:'pointer'}}>✦</button>
+          </div>
+        </div>
+        <div style={{display:'flex',gap:6,alignItems:'center'}}>
+          <span style={{fontSize:10,color:'#a78bfa',flexShrink:0,fontFamily:'monospace'}}>球核▶</span>
+          <input value={inp} onChange={e=>setInp(e.target.value)} onKeyDown={e=>e.key==='Enter'&&send()}
+            placeholder={thinking?'geist thinking…':'feed the orbit…'} disabled={thinking}
+            style={{flex:1,background:thinking?'#0a000f':'#0d0018',border:'1px solid #2a1a3e',borderRadius:4,padding:'6px 10px',color:'#e2e8f0',fontFamily:'monospace',fontSize:12,outline:'none'}}/>
+          <button onClick={send} disabled={thinking}
+            style={{background:thinking?'#1a0a2e':'#4c1d95',border:'none',borderRadius:4,padding:'6px 12px',color:thinking?'#555':'#e9d5ff',fontFamily:'monospace',fontSize:12,cursor:thinking?'not-allowed':'pointer',flexShrink:0}}>
+            {thinking?'…':'TICK 🦑'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<SPHERA/>);
+</script>
+</body>
+</html>

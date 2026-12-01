@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Field Weaving Prototype</title>
+  <style>
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: #0b0d12;
+      color: #e8edf5;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      overflow: hidden;
+    }
+    #ui {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .panel {
+      pointer-events: auto;
+      background: rgba(10, 14, 22, 0.82);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 16px;
+      padding: 12px 14px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+    }
+    .title {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .sub {
+      font-size: 13px;
+      color: #b9c2d0;
+      line-height: 1.4;
+    }
+    .controls {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+    button, select, input[type="range"] {
+      pointer-events: auto;
+    }
+    button, select {
+      background: #171d28;
+      color: #edf2fb;
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px;
+      padding: 8px 10px;
+      font-size: 13px;
+    }
+    button:hover, select:hover {
+      filter: brightness(1.08);
+      cursor: pointer;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #171d28;
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 999px;
+      padding: 8px 10px;
+      font-size: 13px;
+    }
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: flex-end;
+    }
+    .legend {
+      display: grid;
+      gap: 6px;
+      font-size: 12px;
+      color: #c4cada;
+    }
+    .legend code {
+      background: rgba(255,255,255,0.06);
+      padding: 1px 6px;
+      border-radius: 8px;
+    }
+    .footer {
+      position: fixed;
+      bottom: 12px;
+      left: 12px;
+      background: rgba(10, 14, 22, 0.78);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px;
+      padding: 10px 12px;
+      font-size: 12px;
+      color: #c6cedc;
+      backdrop-filter: blur(10px);
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+  </style>
+</head>
+<body>
+  <div id="ui">
+    <div class="panel">
+      <div class="title">Field Weaving Prototype</div>
+      <div class="sub">
+        Click to place operators. This is the stripped-down sandbox:
+        <strong>particles + vector fields + composed operators</strong>.
+      </div>
+      <div class="controls">
+        <select id="mode">
+          <option value="singularity_attract">Singularity · Attract</option>
+          <option value="singularity_repulse">Singularity · Repulse</option>
+          <option value="vortex_cw">Vortex · Clockwise</option>
+          <option value="vortex_ccw">Vortex · Counterclockwise</option>
+          <option value="shear_x">Shear · X</option>
+          <option value="pulse">Pulse</option>
+        </select>
+        <span class="pill">Strength <input id="strength" type="range" min="40" max="2400" value="650" /></span>
+        <span class="pill">Radius <input id="radius" type="range" min="20" max="260" value="90" /></span>
+        <button id="clearOps">Clear Operators</button>
+        <button id="resetParticles">Reset Particles</button>
+        <button id="toggleVectors">Toggle Vectors</button>
+      </div>
+    </div>
+
+    <div class="stack">
+      <div class="panel legend">
+        <div><code>1</code> attract</div>
+        <div><code>2</code> repulse</div>
+        <div><code>3</code> vortex cw</div>
+        <div><code>4</code> vortex ccw</div>
+        <div><code>5</code> shear</div>
+        <div><code>6</code> pulse</div>
+      </div>
+      <div class="panel" id="stats">operators: 0 · particles: 0</div>
+    </div>
+  </div>
+
+  <div class="footer">
+    Layer singularities and vortices together. "Elements" are not hardcoded here - they emerge from flow patterns.
+  </div>
+
+  <canvas id="c"></canvas>
+
+  <script>
+    const canvas = document.getElementById("c");
+    const ctx = canvas.getContext("2d");
+
+    let W = 0;
+    let H = 0;
+    const DPR = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+    const TAU = Math.PI * 2;
+    const EPS = 1e-4;
+    const particles = [];
+    const operators = [];
+
+    let showVectors = false;
+
+    const modeEl = document.getElementById("mode");
+    const strengthEl = document.getElementById("strength");
+    const radiusEl = document.getElementById("radius");
+    const statsEl = document.getElementById("stats");
+
+    function resize() {
+      W = window.innerWidth;
+      H = window.innerHeight;
+      canvas.width = Math.floor(W * DPR);
+      canvas.height = Math.floor(H * DPR);
+      canvas.style.width = W + "px";
+      canvas.style.height = H + "px";
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
+
+    function rand(a, b) {
+      return a + Math.random() * (b - a);
+    }
+
+    function resetParticles() {
+      particles.length = 0;
+      const count = Math.max(500, Math.floor((W * H) / 2600));
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x: rand(0, W),
+          y: rand(0, H),
+          vx: rand(-10, 10),
+          vy: rand(-10, 10),
+          trail: [],
+        });
+      }
+    }
+
+    function addOperator(x, y) {
+      operators.push({
+        x,
+        y,
+        type: modeEl.value,
+        strength: Number(strengthEl.value),
+        radius: Number(radiusEl.value),
+        phase: rand(0, TAU),
+      });
+    }
+
+    function fieldAt(x, y, t) {
+      let fx = 0;
+      let fy = 0;
+
+      fx += 5 * Math.sin(y * 0.005 + t * 0.4);
+      fy += 5 * Math.cos(x * 0.005 - t * 0.35);
+
+      for (const op of operators) {
+        const dx = x - op.x;
+        const dy = y - op.y;
+        const r2 = dx * dx + dy * dy + EPS;
+        const r = Math.sqrt(r2);
+        const falloff = Math.exp(-(r * r) / (2 * op.radius * op.radius));
+
+        if (op.type === "singularity_attract" || op.type === "singularity_repulse") {
+          const sign = op.type === "singularity_attract" ? -1 : 1;
+          const strength = sign * op.strength;
+          fx += (dx / r) * strength * falloff;
+          fy += (dy / r) * strength * falloff;
+        }
+
+        if (op.type === "vortex_cw" || op.type === "vortex_ccw") {
+          const dir = op.type === "vortex_cw" ? 1 : -1;
+          fx += dir * (-dy / r) * op.strength * falloff;
+          fy += dir * (dx / r) * op.strength * falloff;
+        }
+
+        if (op.type === "shear_x") {
+          const shear = op.strength * falloff * 0.07;
+          fx += shear * Math.sign(dy || 1);
+        }
+
+        if (op.type === "pulse") {
+          const pulse = Math.sin(t * 3 + op.phase) * 0.5 + 0.5;
+          const strength = op.strength * pulse * falloff;
+          fx += (dx / r) * strength * 0.6;
+          fy += (dy / r) * strength * 0.6;
+        }
+      }
+
+      return { fx, fy };
+    }
+
+    function drawOperators(t) {
+      for (const op of operators) {
+        ctx.save();
+        ctx.translate(op.x, op.y);
+
+        ctx.beginPath();
+        ctx.arc(0, 0, op.radius, 0, TAU);
+        ctx.strokeStyle = "rgba(255,255,255,0.12)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.strokeStyle = "rgba(255,255,255,0.8)";
+        ctx.lineWidth = 2;
+
+        if (op.type.startsWith("singularity")) {
+          ctx.beginPath();
+          ctx.arc(0, 0, 8, 0, TAU);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(-14, 0);
+          ctx.lineTo(14, 0);
+          ctx.moveTo(0, -14);
+          ctx.lineTo(0, 14);
+          ctx.stroke();
+        } else if (op.type.startsWith("vortex")) {
+          ctx.beginPath();
+          ctx.arc(0, 0, 10, 0.5, TAU - 0.7);
+          ctx.stroke();
+          const ang = (t * 2) % TAU;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(ang) * 10, Math.sin(ang) * 10);
+          ctx.lineTo(Math.cos(ang + 0.4) * 15, Math.sin(ang + 0.4) * 15);
+          ctx.stroke();
+        } else if (op.type === "shear_x") {
+          ctx.beginPath();
+          ctx.moveTo(-12, -8);
+          ctx.lineTo(12, -8);
+          ctx.moveTo(-12, 0);
+          ctx.lineTo(12, 0);
+          ctx.moveTo(-12, 8);
+          ctx.lineTo(12, 8);
+          ctx.stroke();
+        } else if (op.type === "pulse") {
+          const pulseRadius = 8 + 4 * (Math.sin(t * 4 + op.phase) * 0.5 + 0.5);
+          ctx.beginPath();
+          ctx.arc(0, 0, pulseRadius, 0, TAU);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+    }
+
+    function drawVectorField(t) {
+      const step = 56;
+      ctx.save();
+      ctx.globalAlpha = 0.35;
+      for (let y = step / 2; y < H; y += step) {
+        for (let x = step / 2; x < W; x += step) {
+          const { fx, fy } = fieldAt(x, y, t);
+          const mag = Math.hypot(fx, fy);
+          const scale = Math.min(18, mag * 0.02);
+          const ang = Math.atan2(fy, fx);
+
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(ang);
+          ctx.strokeStyle = "rgba(210,225,255,0.7)";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(scale, 0);
+          ctx.lineTo(scale - 4, -2);
+          ctx.moveTo(scale, 0);
+          ctx.lineTo(scale - 4, 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+      ctx.restore();
+    }
+
+    function loop(ts) {
+      const t = ts * 0.001;
+      ctx.fillStyle = "rgba(11, 13, 18, 0.12)";
+      ctx.fillRect(0, 0, W, H);
+
+      const grad = ctx.createRadialGradient(W * 0.5, H * 0.5, 40, W * 0.5, H * 0.5, Math.max(W, H) * 0.7);
+      grad.addColorStop(0, "rgba(80,120,255,0.03)");
+      grad.addColorStop(0.5, "rgba(180,90,255,0.02)");
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      if (showVectors) {
+        drawVectorField(t);
+      }
+
+      for (const particle of particles) {
+        const { fx, fy } = fieldAt(particle.x, particle.y, t);
+
+        particle.vx = particle.vx * 0.982 + fx * 0.0022;
+        particle.vy = particle.vy * 0.982 + fy * 0.0022;
+
+        const speed = Math.hypot(particle.vx, particle.vy);
+        const maxSpeed = 5.0;
+        if (speed > maxSpeed) {
+          particle.vx = (particle.vx / speed) * maxSpeed;
+          particle.vy = (particle.vy / speed) * maxSpeed;
+        }
+
+        particle.trail.push([particle.x, particle.y]);
+        if (particle.trail.length > 10) {
+          particle.trail.shift();
+        }
+
+        particle.x += particle.vx;
+        particle.y += particle.vy;
+
+        if (particle.x < 0) particle.x += W;
+        if (particle.x > W) particle.x -= W;
+        if (particle.y < 0) particle.y += H;
+        if (particle.y > H) particle.y -= H;
+
+        ctx.beginPath();
+        for (let i = 0; i < particle.trail.length; i++) {
+          const [tx, ty] = particle.trail[i];
+          if (i === 0) {
+            ctx.moveTo(tx, ty);
+          } else {
+            ctx.lineTo(tx, ty);
+          }
+        }
+        const alpha = Math.min(0.9, 0.08 + speed * 0.12);
+        ctx.strokeStyle = `rgba(200,220,255,${alpha})`;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.fillStyle = `rgba(255,255,255,${Math.min(0.95, 0.15 + speed * 0.18)})`;
+        ctx.fillRect(particle.x, particle.y, 1.6, 1.6);
+      }
+
+      drawOperators(t);
+      statsEl.textContent = `operators: ${operators.length} · particles: ${particles.length}`;
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener("resize", resize);
+    resize();
+    resetParticles();
+
+    canvas.addEventListener("pointerdown", (event) => {
+      addOperator(event.clientX, event.clientY);
+    });
+
+    document.getElementById("clearOps").onclick = () => {
+      operators.length = 0;
+    };
+    document.getElementById("resetParticles").onclick = resetParticles;
+    document.getElementById("toggleVectors").onclick = () => {
+      showVectors = !showVectors;
+    };
+
+    window.addEventListener("keydown", (event) => {
+      if (event.key === "1") modeEl.value = "singularity_attract";
+      if (event.key === "2") modeEl.value = "singularity_repulse";
+      if (event.key === "3") modeEl.value = "vortex_cw";
+      if (event.key === "4") modeEl.value = "vortex_ccw";
+      if (event.key === "5") modeEl.value = "shear_x";
+      if (event.key === "6") modeEl.value = "pulse";
+      if (event.key.toLowerCase() === "c") operators.length = 0;
+      if (event.key.toLowerCase() === "r") resetParticles();
+      if (event.key.toLowerCase() === "v") showVectors = !showVectors;
+    });
+
+    ctx.fillStyle = "#0b0d12";
+    ctx.fillRect(0, 0, W, H);
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

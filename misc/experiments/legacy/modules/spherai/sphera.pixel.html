@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Supersphere</title>
+<style>
+  body {
+    margin: 0;
+    background: #000;
+    color: #ccc;
+    font-family: monospace;
+    display: flex;
+    gap: 20px;
+    padding: 20px;
+  }
+  canvas { border: 1px solid #222; }
+  .panel { width: 260px; }
+  button { margin-right: 8px; }
+</style>
+</head>
+<body>
+
+<canvas id="main" width="800" height="800"></canvas>
+
+<div class="panel">
+  <div>
+    <button id="toggle">Pause</button>
+    <button id="flip">Flip Selected</button>
+  </div>
+
+  <div>
+    <label>Temp <span id="tempVal"></span></label><br>
+    <input id="temp" type="range" min="0.1" max="5" step="0.1" value="2.3">
+  </div>
+
+  <div>
+    <label>Damping <span id="dampVal"></span></label><br>
+    <input id="damp" type="range" min="0.7" max="0.99" step="0.01" value="0.92">
+  </div>
+
+  <label>
+    <input id="grav" type="checkbox" checked>
+    Inter-shell gravity
+  </label>
+
+  <canvas id="graph" width="260" height="120"></canvas>
+
+  <div id="stats"></div>
+</div>
+
+<script>
+const W=800,H=800,CX=W/2,CY=H/2;
+const SHELLS=5,RINGS=7,TPR=16;
+const TILE_COUNT=SHELLS*RINGS*TPR;
+const SHELL_R=s=>55+s*68;
+const TILT=s=>0.32+s*0.03;
+const HUES=[0,40,90,180,260];
+
+const canvas=document.getElementById("main");
+const ctx=canvas.getContext("2d");
+const graph=document.getElementById("graph");
+const gctx=graph.getContext("2d");
+
+let running=true;
+let cone=0;
+let frame=0;
+let selected=null;
+let magHistory=[];
+
+let temp=2.3;
+let damping=0.92;
+let gravityEnabled=true;
+
+const tiles=new Array(TILE_COUNT);
+
+function getIndex(s,r,i){
+  s=(s+SHELLS)%SHELLS;
+  r=(r+RINGS)%RINGS;
+  i=(i+TPR)%TPR;
+  return s*RINGS*TPR+r*TPR+i;
+}
+
+function init(){
+  let idx=0;
+  for(let s=0;s<SHELLS;s++)
+    for(let r=0;r<RINGS;r++)
+      for(let i=0;i<TPR;i++)
+        tiles[idx++] = {
+          s,r,i,
+          spin:Math.random()>0.5?1:-1,
+          vLon:(Math.random()-0.5)*0.02,
+          vLat:(Math.random()-0.5)*0.01,
+          dLon:0,dLat:0,
+          pressure:0
+        };
+}
+init();
+
+function step(){
+
+  // Ising flips
+  for(let k=0;k<12;k++){
+    const idx=Math.floor(Math.random()*TILE_COUNT);
+    const t=tiles[idx];
+    const sumN=
+      tiles[getIndex(t.s,t.r,t.i-1)].spin+
+      tiles[getIndex(t.s,t.r,t.i+1)].spin+
+      tiles[getIndex(t.s,t.r-1,t.i)].spin+
+      tiles[getIndex(t.s,t.r+1,t.i)].spin;
+
+    const dE=2*t.spin*sumN;
+    if(dE<0||Math.random()<Math.exp(-dE/Math.max(temp,0.01)))
+      t.spin*=-1;
+  }
+
+  // Pressure + motion
+  for(let i=0;i<TILE_COUNT;i++){
+    const t=tiles[i];
+    const right=tiles[getIndex(t.s,t.r,t.i+1)];
+    const up=tiles[getIndex(t.s,t.r+1,t.i)];
+
+    const dLon=(right.spin-t.spin)*0.008;
+    const dLat=(up.spin-t.spin)*0.006;
+
+    t.pressure=Math.abs(dLon)+Math.abs(dLat);
+
+    t.vLon=(t.vLon+dLon)*damping;
+    t.vLat=(t.vLat+dLat)*damping;
+
+    t.vLon=Math.max(-0.06,Math.min(0.06,t.vLon));
+    t.vLat=Math.max(-0.04,Math.min(0.04,t.vLat));
+
+    t.dLon=(t.dLon+t.vLon+Math.PI*2)%(Math.PI*2);
+    t.dLat=Math.max(-0.4,Math.min(0.4,t.dLat+t.vLat));
+  }
+
+  // Gravity
+  if(gravityEnabled){
+    const shellMag=new Array(SHELLS).fill(0);
+    const shellCount=RINGS*TPR;
+
+    for(let i=0;i<TILE_COUNT;i++)
+      shellMag[tiles[i].s]+=tiles[i].spin;
+
+    for(let s=1;s<SHELLS;s++){
+      const innerMag=shellMag[s-1]/shellCount;
+      for(let r=0;r<RINGS;r++)
+        for(let i=0;i<TPR;i++)
+          tiles[getIndex(s,r,i)].vLon+=innerMag*0.0008;
+    }
+  }
+
+  const totalSpin=tiles.reduce((a,t)=>a+t.spin,0);
+  const mag=totalSpin/TILE_COUNT;
+  magHistory.push(mag);
+  if(magHistory.length>120) magHistory.shift();
+}
+
+function project(t){
+  const sR=SHELL_R(t.s);
+  const tilt=TILT(t.s);
+  const ringAngle=(t.r/RINGS)*Math.PI+t.dLat;
+  const lonAngle=(t.i/TPR)*Math.PI*2+t.dLon+cone*(1+t.s*0.12);
+
+  const ringY=Math.cos(ringAngle);
+  const ringScale=Math.sin(ringAngle);
+
+  const projY=CY+ringY*sR*tilt*2.4;
+  const projR=sR*ringScale;
+
+  return {
+    x:CX+Math.cos(lonAngle)*projR,
+    y:projY+Math.sin(lonAngle)*projR*tilt,
+    depth:ringY,
+    scale:ringScale
+  };
+}
+
+function draw(){
+
+  ctx.clearRect(0,0,W,H);
+  const bg=ctx.createRadialGradient(CX,CY,0,CX,CY,W/2);
+  bg.addColorStop(0,"#060008");
+  bg.addColorStop(1,"#000005");
+  ctx.fillStyle=bg;
+  ctx.fillRect(0,0,W,H);
+
+  const projected=tiles.map(t=>({t,...project(t)}));
+  projected.sort((a,b)=>a.depth-b.depth);
+
+  for(const p of projected){
+    const {t,x,y,scale}=p;
+    const hue=HUES[t.s];
+    const lit=t.spin===1?55:22;
+    const sat=70+t.pressure*80;
+    const sz=3+scale*7;
+
+    ctx.fillStyle=`hsl(${hue},${Math.min(sat,100)}%,${lit}%)`;
+    ctx.fillRect(x-sz/2,y-sz/2,sz,sz);
+
+    ctx.beginPath();
+    ctx.arc(x,y,1,0,Math.PI*2);
+    ctx.fillStyle=t.spin===1?"rgba(255,255,255,0.6)":"rgba(80,80,80,0.4)";
+    ctx.fill();
+  }
+
+  cone+=0.008;
+}
+
+function drawGraph(){
+  const w=graph.width,h=graph.height;
+  gctx.fillStyle="#0a0a14";
+  gctx.fillRect(0,0,w,h);
+
+  if(magHistory.length<2) return;
+
+  gctx.strokeStyle="#ffd43b";
+  gctx.beginPath();
+
+  const xStep=(w-30)/(magHistory.length-1);
+  for(let i=0;i<magHistory.length;i++){
+    const x=20+i*xStep;
+    const y=h-10-((magHistory[i]+1)/2)*(h-30);
+    if(i===0) gctx.moveTo(x,y);
+    else gctx.lineTo(x,y);
+  }
+  gctx.stroke();
+}
+
+function loop(){
+  if(running) step();
+  draw();
+  if(frame%6===0) drawGraph();
+  frame++;
+  requestAnimationFrame(loop);
+}
+loop();
+
+document.getElementById("toggle").onclick=()=>{
+  running=!running;
+  toggle.textContent=running?"Pause":"Run";
+};
+
+document.getElementById("flip").onclick=()=>{
+  if(selected) selected.spin*=-1;
+};
+
+document.getElementById("temp").oninput=e=>{
+  temp=parseFloat(e.target.value);
+  tempVal.textContent=temp.toFixed(2);
+};
+document.getElementById("damp").oninput=e=>{
+  damping=parseFloat(e.target.value);
+  dampVal.textContent=damping.toFixed(2);
+};
+document.getElementById("grav").onchange=e=>{
+  gravityEnabled=e.target.checked;
+};
+
+tempVal.textContent=temp;
+dampVal.textContent=damping;
+</script>
+</body>
+</html>

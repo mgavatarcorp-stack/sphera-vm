@@ -6,6 +6,8 @@ Active goose entry points:
   - Small launcher page for the current goose surfaces.
 - `sm7-goose-cube-v0.1.0.html`
   - Primary active goose cube surface.
+- `goose-cube-null-kick-v3.html`
+  - Additive Goose Cube toy with a movable null, garden proximity growth, and hatchable eggs.
 - `grok.master.3.5.html`
   - Legacy goose-heavy mixed world prototype.
 - `sphera.3.5.html`

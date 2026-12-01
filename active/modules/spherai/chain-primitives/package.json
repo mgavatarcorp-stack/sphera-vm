@@ -1,0 +1,24 @@
+{
+  "name": "@sphera/chain-primitives",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Composable on-chain instrument primitives with ERC-6551 and Solana PDA accounts",
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "deploy:local": "hardhat run scripts/deploy.cjs",
+    "test:solana": "cargo test --manifest-path solana/Cargo.toml",
+    "check": "npm run test && npm run test:solana"
+  },
+  "dependencies": {
+    "@openzeppelin/contracts": "5.6.1",
+    "erc6551": "0.3.1"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-chai-matchers": "2.1.0",
+    "@nomicfoundation/hardhat-ethers": "3.1.0",
+    "chai": "4.5.0",
+    "ethers": "6.17.0",
+    "hardhat": "2.29.2"
+  }
+}

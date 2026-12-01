@@ -1,0 +1,45 @@
+# Python environments and caches
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# JavaScript, Solidity, and Rust generated dependencies/builds
+node_modules/
+dist/
+build/
+target/
+.hardhat-cache/
+artifacts/
+*.tsbuildinfo
+
+# Local generated artifacts
+generated_geese/
+**/generated_geese/
+
+# Local-only vault: third-party programs, ROMs, private archives, credentials,
+# external checkouts, and oversized packages that do not belong in this repo.
+/misc/local-only/*
+!/misc/local-only/README.md
+
+# Runtime/editor noise
+*.log
+*.swp
+*.swo
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Secrets and recovery material must never be committed.
+.env
+.env.*
+*recovery-codes*
+*recovery-kit*
+*deployment token*
+*credentials*

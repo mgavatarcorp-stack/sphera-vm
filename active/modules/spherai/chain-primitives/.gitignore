@@ -1,0 +1,6 @@
+node_modules/
+artifacts/
+.hardhat-cache/
+coverage/
+solana/target/
+solana/.anchor/

@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A.beta.3 - Centroid Capture</title>
+<style>
+  :root {
+    --paper: #f8f2e6;
+    --paper-deep: #ede0ca;
+    --ink: #1f2d30;
+    --muted: #6f7770;
+    --line: rgba(31, 45, 48, 0.14);
+    --moss: #476754;
+    --slate: #456d8e;
+    --rust: #93634a;
+    --gold: #b88f53;
+    --card: rgba(255, 252, 246, 0.84);
+    --shadow: 0 20px 60px rgba(38, 30, 20, 0.08);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    color: var(--ink);
+    font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
+    background:
+      radial-gradient(circle at top, rgba(69,109,142,0.09), transparent 28%),
+      radial-gradient(circle at bottom right, rgba(147,99,74,0.08), transparent 24%),
+      linear-gradient(180deg, #fbf6ec, #efe3ce);
+  }
+
+  .shell {
+    max-width: 1540px;
+    margin: 0 auto;
+    padding: 24px;
+  }
+
+  .eyebrow {
+    display: inline-block;
+    margin-bottom: 10px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: rgba(71,103,84,0.06);
+    color: var(--moss);
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 11px;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+  }
+
+  h1 {
+    margin: 0 0 8px;
+    font-size: clamp(40px, 6vw, 68px);
+    line-height: 0.92;
+    letter-spacing: -1.7px;
+  }
+
+  .lead {
+    margin: 0 0 16px;
+    max-width: 980px;
+    color: var(--muted);
+    font-size: 17px;
+    line-height: 1.55;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 390px;
+    gap: 18px;
+    align-items: start;
+  }
+
+  .panel {
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    background: var(--card);
+    backdrop-filter: blur(8px);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+
+  .panel-head {
+    padding: 16px 18px;
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(71,103,84,0.05), rgba(255,255,255,0));
+  }
+
+  .panel-head h2,
+  .section h3 {
+    margin: 0 0 6px;
+    color: var(--moss);
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1.05px;
+  }
+
+  .panel-head p,
+  .section p,
+  .micro,
+  li {
+    margin: 0;
+    color: var(--muted);
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .canvas-wrap {
+    padding: 16px;
+  }
+
+  #main {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    display: block;
+    border-radius: 18px;
+    border: 1px solid var(--line);
+    background: radial-gradient(circle at center, #fffdf8, #ede2cd);
+  }
+
+  .canvas-footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 12px;
+    flex-wrap: wrap;
+    color: var(--muted);
+    font-size: 12px;
+    font-family: Consolas, "Courier New", monospace;
+  }
+
+  .sidebar {
+    display: grid;
+    gap: 14px;
+  }
+
+  .section {
+    padding: 16px 18px;
+    border-top: 1px solid var(--line);
+  }
+
+  .section:first-child {
+    border-top: 0;
+  }
+
+  .button-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  button,
+  a.action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: rgba(255,255,255,0.72);
+    color: var(--ink);
+    text-decoration: none;
+    cursor: pointer;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    transition: transform 120ms ease, border-color 120ms ease, background 120ms ease;
+  }
+
+  button:hover,
+  a.action:hover {
+    transform: translateY(-1px);
+    border-color: rgba(71,103,84,0.34);
+    background: rgba(71,103,84,0.05);
+  }
+
+  button.primary {
+    background: linear-gradient(180deg, rgba(69,109,142,0.12), rgba(69,109,142,0.05));
+    border-color: rgba(69,109,142,0.22);
+  }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .stat {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 10px 11px;
+    background: rgba(255,255,255,0.46);
+  }
+
+  .stat-label {
+    color: var(--muted);
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+  }
+
+  .stat-value {
+    margin-top: 6px;
+    font-size: 22px;
+    line-height: 1;
+  }
+
+  .control {
+    margin-top: 10px;
+  }
+
+  .control:first-of-type {
+    margin-top: 0;
+  }
+
+  .control-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 5px;
+    color: var(--muted);
+    font-size: 12px;
+    font-family: Consolas, "Courier New", monospace;
+  }
+
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--moss);
+  }
+
+  .text-input {
+    width: 100%;
+    min-height: 42px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: rgba(255,255,255,0.72);
+    color: var(--ink);
+    padding: 10px 12px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+  }
+
+  .detail-card,
+  .check-item {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 11px;
+    background: rgba(255,255,255,0.48);
+  }
+
+  .detail-grid {
+    display: grid;
+    gap: 8px;
+  }
+
+  .detail-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+  }
+
+  .detail-row span:first-child {
+    color: var(--muted);
+  }
+
+  .detail-row span:last-child {
+    text-align: right;
+  }
+
+  #galleryLink {
+    width: 100%;
+    margin-top: 10px;
+  }
+
+  .checklist {
+    display: grid;
+    gap: 8px;
+  }
+
+  .check-item {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: center;
+    font-family: Consolas, "Courier New", monospace;
+  }
+
+  .check-copy {
+    min-width: 0;
+  }
+
+  .check-copy strong {
+    display: block;
+    margin-bottom: 3px;
+    font-size: 12px;
+  }
+
+  .check-copy span {
+    display: block;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.35;
+  }
+
+  .roadmap .check-item {
+    opacity: 0.78;
+  }
+
+  .roadmap input {
+    pointer-events: none;
+  }
+
+  #graph {
+    width: 100%;
+    height: 130px;
+    display: block;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: rgba(255,255,255,0.58);
+  }
+
+  .tray {
+    display: grid;
+    gap: 8px;
+  }
+
+  .tray-item {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 10px 11px;
+    background: rgba(255,255,255,0.48);
+  }
+
+  .tray-item strong {
+    display: block;
+    margin-bottom: 4px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+  }
+
+  .tray-item span {
+    display: block;
+    color: var(--muted);
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 11px;
+    line-height: 1.35;
+  }
+
+  @media (max-width: 1240px) {
+    .layout {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="eyebrow">A.beta.3 / centroid capture</div>
+  <h1>Freeze it. Name it. Keep it.</h1>
+  <p class="lead">This pass keeps the centroid shell from <code>A.beta.2</code>, but adds the first real artifact loop: pause the field, capture the frame, export a manifest, and keep a small local tray of saved drafts. The point is to let the shell become a producer of objects, not just a screen state.</p>
+
+  <div class="layout">
+    <main class="panel">
+      <div class="panel-head">
+        <h2>Centroid Lattice</h2>
+        <p>Hover or click a tile to inspect its artifact reference. Pause and step the field to watch the shell settle, then capture a frame when it feels worth keeping.</p>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="main" width="920" height="920"></canvas>
+        <div class="canvas-footer">
+          <div id="statusLine">status: running / topology: nearest-neighbor shell / gallery links: on</div>
+          <div id="selectionLine">selection: none</div>
+        </div>
+      </div>
+    </main>
+
+    <aside class="sidebar">
+      <section class="panel">
+        <div class="section">
+          <h3>Transport</h3>
+          <div class="button-row">
+            <button id="toggleRun" class="primary">Pause</button>
+            <button id="stepFrame">Step</button>
+            <button id="reseedSpins">Reseed Spins</button>
+            <button id="repointTiles">Repoint Tiles</button>
+            <button id="capturePng">Capture PNG</button>
+            <button id="exportManifest">Export JSON</button>
+          </div>
+        </div>
+
+        <div class="section">
+          <h3>Field Stats</h3>
+          <div class="stats">
+            <div class="stat">
+              <div class="stat-label">Magnetization</div>
+              <div class="stat-value" id="magValue">0.000</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">Boundary</div>
+              <div class="stat-value" id="boundaryValue">0.000</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">Selected</div>
+              <div class="stat-value" id="selectedValue">0</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">Neighbors</div>
+              <div class="stat-value" id="neighborValue">0</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">Artifacts</div>
+              <div class="stat-value" id="artifactCountValue">0</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">Tray</div>
+              <div class="stat-value" id="trayCountValue">0</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section">
+          <h3>Artifact Capture</h3>
+          <div class="control">
+            <div class="control-top"><span>Title</span><span id="captureHint">captures draft</span></div>
+            <input id="captureLabel" class="text-input" type="text" value="Field Study">
+          </div>
+          <p style="margin-top:10px;">Capturing pauses the shell if it is still moving, then exports the current frame or its JSON manifest. Drafts are also stored in a small local tray in this browser.</p>
+        </div>
+
+        <div class="section">
+          <h3>Controls</h3>
+          <div class="control">
+            <div class="control-top"><span>Temperature</span><span id="tempOut">1.55</span></div>
+            <input id="temp" type="range" min="0.10" max="5.00" step="0.01" value="1.55">
+          </div>
+          <div class="control">
+            <div class="control-top"><span>Coupling</span><span id="couplingOut">1.00</span></div>
+            <input id="coupling" type="range" min="0.10" max="2.00" step="0.01" value="1.00">
+          </div>
+          <div class="control">
+            <div class="control-top"><span>Artifact affinity</span><span id="artifactAffinityOut">0.22</span></div>
+            <input id="artifactAffinity" type="range" min="0.00" max="1.00" step="0.01" value="0.22">
+          </div>
+          <div class="control">
+            <div class="control-top"><span>Relief</span><span id="reliefOut">0.55</span></div>
+            <input id="relief" type="range" min="0.00" max="2.00" step="0.01" value="0.55">
+          </div>
+          <div class="control">
+            <div class="control-top"><span>Rotation speed</span><span id="rotationSpeedOut">0.0044</span></div>
+            <input id="rotationSpeed" type="range" min="0.0000" max="0.0200" step="0.0001" value="0.0044">
+          </div>
+          <div class="control">
+            <div class="control-top"><span>Flip attempts</span><span id="flipAttemptsOut">22</span></div>
+            <input id="flipAttempts" type="range" min="2" max="80" step="1" value="22">
+          </div>
+        </div>
+
+        <div class="section">
+          <h3>Tile Inspector</h3>
+          <div class="detail-card">
+            <div class="detail-grid">
+              <div class="detail-row"><span>Tile</span><span id="tileId">none</span></div>
+              <div class="detail-row"><span>Spin</span><span id="tileSpin">-</span></div>
+              <div class="detail-row"><span>Pressure</span><span id="tilePressure">-</span></div>
+              <div class="detail-row"><span>Energy</span><span id="tileEnergy">-</span></div>
+              <div class="detail-row"><span>Artifact</span><span id="tileArtifact">-</span></div>
+              <div class="detail-row"><span>Shared tiles</span><span id="tileShared">-</span></div>
+            </div>
+            <a id="galleryLink" class="action" href="field.gallery.html" target="_blank" rel="noreferrer">Open gallery entry</a>
+          </div>
+        </div>
+
+        <div class="section">
+          <h3>Graph</h3>
+          <canvas id="graph" width="350" height="130"></canvas>
+        </div>
+
+        <div class="section">
+          <h3>Artifact Tray</h3>
+          <div id="artifactTray" class="tray"></div>
+        </div>
+
+        <div class="section">
+          <h3>Implemented</h3>
+          <div class="checklist">
+            <label class="check-item">
+              <div class="check-copy">
+                <strong>Single shell topology</strong>
+                <span>Tiles live on one spherical skin around the centroid.</span>
+              </div>
+              <input id="flagSingleShell" type="checkbox" checked disabled>
+            </label>
+            <label class="check-item">
+              <div class="check-copy">
+                <strong>Artifact threads</strong>
+                <span>Selected artifact siblings appear as a faint constellation.</span>
+              </div>
+              <input id="flagArtifactThreads" type="checkbox" checked>
+            </label>
+            <label class="check-item">
+              <div class="check-copy">
+                <strong>Hover inspect</strong>
+                <span>Nearest tile details update under the cursor.</span>
+              </div>
+              <input id="flagHoverInspect" type="checkbox" checked>
+            </label>
+            <label class="check-item">
+              <div class="check-copy">
+                <strong>Gallery tint</strong>
+                <span>Artifact assignment softly influences tile color.</span>
+              </div>
+              <input id="flagGalleryTint" type="checkbox" checked>
+            </label>
+            <label class="check-item">
+              <div class="check-copy">
+                <strong>Auto rotate</strong>
+                <span>Slow drift to reveal the shell without dizziness.</span>
+              </div>
+              <input id="flagAutoRotate" type="checkbox" checked>
+            </label>
+          </div>
+        </div>
+
+        <div class="section roadmap">
+          <h3>Roadmap</h3>
+          <div class="checklist">
+            <label class="check-item">
+              <div class="check-copy">
+                <strong>Freeze-frame capture</strong>
+                <span>Save the shell state as a candidate artifact for the gallery. Now active.</span>
+              </div>
+              <input type="checkbox" checked disabled>
+            </label>
+            <label class="check-item">
+              <div class="check-copy">
+                <strong>Seeded determinism</strong>
+                <span>Recreate the same shell and gallery assignment from a stored seed.</span>
+              </div>
+              <input type="checkbox" disabled>
+            </label>
+            <label class="check-item">
+              <div class="check-copy">
+                <strong>Two-shell coupling</strong>
+                <span>Add an inner membrane only after the single shell really sings.</span>
+              </div>
+              <input type="checkbox" disabled>
+            </label>
+          </div>
+        </div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<script>
+const W = 920, H = 920, CX = W / 2, CY = H / 2;
+const TILE_COUNT = 144;
+const NEIGHBOR_COUNT = 6;
+const SPHERE_RADIUS = 280;
+
+const GALLERY_ENTRIES = [
+  { id: "artifact-field-study-0001", title: "Field Study 0001", href: "field.gallery.html#artifact-field-study-0001", hue: 148, tone: "pale orbital residue" },
+  { id: "artifact-drift-study", title: "Field Plate / Drift Study", href: "field.gallery.html#artifact-drift-study", hue: 216, tone: "warmer drift plate" },
+  { id: "artifact-quiet-plate", title: "Quiet Plate / Shell Resonance", href: "field.gallery.html#artifact-quiet-plate", hue: 42, tone: "shell-band specimen" },
+  { id: "artifact-silt-memory", title: "Silt Memory / Leaf Index", href: "field.gallery.html#artifact-silt-memory", hue: 8, tone: "sediment archive" }
+];
+
+const canvas = document.getElementById("main");
+const ctx = canvas.getContext("2d");
+const graph = document.getElementById("graph");
+const gctx = graph.getContext("2d");
+const STORAGE_KEY = "field.gallery.beta3.artifacts";
+
+const state = {
+  running: true,
+  tiles: [],
+  projected: [],
+  hoveredTile: null,
+  selectedTile: null,
+  magHistory: [],
+  rotY: 0.18,
+  rotX: -0.42,
+  frame: 0,
+  captureLog: [],
+  lastStats: { magnetization: 0, boundary: 0 },
+};
+
+const params = {
+  temp: 1.55,
+  coupling: 1.00,
+  artifactAffinity: 0.22,
+  relief: 0.55,
+  rotationSpeed: 0.0044,
+  flipAttempts: 22,
+};
+
+const flags = {
+  singleShell: true,
+  artifactThreads: true,
+  hoverInspect: true,
+  galleryTint: true,
+  autoRotate: true,
+};
+
+function randomArtifact() {
+  return GALLERY_ENTRIES[(Math.random() * GALLERY_ENTRIES.length) | 0];
+}
+
+function artifactFor(tile) {
+  return GALLERY_ENTRIES.find((entry) => entry.id === tile.artifactId) || GALLERY_ENTRIES[0];
+}
+
+function safeTitle() {
+  const raw = document.getElementById("captureLabel").value.trim() || "Field Study";
+  return raw;
+}
+
+function slugify(value) {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60) || "field-study";
+}
+
+function loadArtifactLog() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    state.captureLog = raw ? JSON.parse(raw) : [];
+  } catch (error) {
+    state.captureLog = [];
+  }
+}
+
+function saveArtifactLog() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.captureLog.slice(0, 12)));
+  } catch (error) {}
+}
+
+function renderArtifactTray() {
+  const tray = document.getElementById("artifactTray");
+  tray.innerHTML = "";
+
+  if (!state.captureLog.length) {
+    const empty = document.createElement("div");
+    empty.className = "tray-item";
+    empty.innerHTML = "<strong>No captures yet</strong><span>Pause the shell when it feels right, then export it.</span>";
+    tray.appendChild(empty);
+    return;
+  }
+
+  state.captureLog.slice(0, 6).forEach((entry) => {
+    const item = document.createElement("div");
+    item.className = "tray-item";
+    item.innerHTML = `<strong>${entry.title}</strong><span>${entry.timestamp}</span><span>M ${entry.magnetization} / B ${entry.boundary}</span>`;
+    tray.appendChild(item);
+  });
+}
+
+function buildManifest() {
+  const title = safeTitle();
+  const selectedArtifact = state.selectedTile ? artifactFor(state.selectedTile) : null;
+  return {
+    title,
+    captured_at: new Date().toISOString(),
+    source: "A.beta.3",
+    topology: "nearest-neighbor single shell",
+    stats: {
+      magnetization: Number(state.lastStats.magnetization.toFixed(4)),
+      boundary: Number(state.lastStats.boundary.toFixed(4)),
+      selected_artifact: selectedArtifact ? selectedArtifact.title : null,
+    },
+    params: {
+      temp: params.temp,
+      coupling: params.coupling,
+      artifactAffinity: params.artifactAffinity,
+      relief: params.relief,
+      rotationSpeed: params.rotationSpeed,
+      flipAttempts: params.flipAttempts,
+    },
+    flags: {
+      artifactThreads: flags.artifactThreads,
+      hoverInspect: flags.hoverInspect,
+      galleryTint: flags.galleryTint,
+      autoRotate: flags.autoRotate,
+    },
+    tiles: state.tiles.map((tile) => ({
+      id: tile.id,
+      spin: tile.spin,
+      pressure: Number(tile.pressure.toFixed(4)),
+      energy: Number(tile.energy.toFixed(4)),
+      artifactId: tile.artifactId,
+    })),
+  };
+}
+
+function pushCaptureToTray(manifest) {
+  state.captureLog.unshift({
+    title: manifest.title,
+    timestamp: new Date(manifest.captured_at).toLocaleString(),
+    magnetization: manifest.stats.magnetization.toFixed(3),
+    boundary: manifest.stats.boundary.toFixed(3),
+  });
+  state.captureLog = state.captureLog.slice(0, 12);
+  saveArtifactLog();
+  renderArtifactTray();
+}
+
+function downloadBlob(filename, blob) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function ensurePausedForCapture() {
+  if (!state.running) return;
+  state.running = false;
+  document.getElementById("toggleRun").textContent = "Resume";
+}
+
+function capturePng() {
+  ensurePausedForCapture();
+  const manifest = buildManifest();
+  pushCaptureToTray(manifest);
+
+  if (canvas.toBlob) {
+    canvas.toBlob((blob) => {
+      if (blob) downloadBlob(`${slugify(manifest.title)}.png`, blob);
+    });
+  } else {
+    const url = canvas.toDataURL("image/png");
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${slugify(manifest.title)}.png`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  }
+}
+
+function exportManifest() {
+  ensurePausedForCapture();
+  const manifest = buildManifest();
+  pushCaptureToTray(manifest);
+  downloadBlob(
+    `${slugify(manifest.title)}.json`,
+    new Blob([JSON.stringify(manifest, null, 2)], { type: "application/json" })
+  );
+}
+
+function fibonacciPoint(index, count) {
+  const offset = 2 / count;
+  const increment = Math.PI * (3 - Math.sqrt(5));
+  const y = ((index * offset) - 1) + offset / 2;
+  const r = Math.sqrt(Math.max(0, 1 - y * y));
+  const phi = index * increment;
+  return {
+    x: Math.cos(phi) * r,
+    y,
+    z: Math.sin(phi) * r,
+  };
+}
+
+function buildNeighbors(points) {
+  return points.map((point, index) => {
+    const distances = [];
+    for (let j = 0; j < points.length; j++) {
+      if (j === index) continue;
+      const other = points[j];
+      const dx = point.x - other.x;
+      const dy = point.y - other.y;
+      const dz = point.z - other.z;
+      const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      distances.push({ index: j, dist });
+    }
+    distances.sort((a, b) => a.dist - b.dist);
+    return distances.slice(0, NEIGHBOR_COUNT).map((entry) => ({
+      index: entry.index,
+      weight: 1 / Math.max(entry.dist, 0.0001),
+    }));
+  });
+}
+
+function initTiles() {
+  const points = [];
+  for (let i = 0; i < TILE_COUNT; i++) points.push(fibonacciPoint(i, TILE_COUNT));
+  const neighbors = buildNeighbors(points);
+
+  state.tiles = points.map((point, index) => {
+    const artifact = randomArtifact();
+    return {
+      id: index,
+      base: point,
+      neighbors: neighbors[index],
+      spin: Math.random() > 0.5 ? 1 : -1,
+      pressure: 0,
+      energy: 0,
+      pulse: 0,
+      artifactId: artifact.id,
+      glyphAngle: Math.random() * Math.PI * 2,
+    };
+  });
+
+  state.hoveredTile = null;
+  state.selectedTile = null;
+  state.magHistory = [];
+}
+
+function rotatePoint(point) {
+  const cosY = Math.cos(state.rotY);
+  const sinY = Math.sin(state.rotY);
+  let x1 = point.x * cosY - point.z * sinY;
+  let z1 = point.x * sinY + point.z * cosY;
+
+  const cosX = Math.cos(state.rotX);
+  const sinX = Math.sin(state.rotX);
+  let y2 = point.y * cosX - z1 * sinX;
+  let z2 = point.y * sinX + z1 * cosX;
+
+  return { x: x1, y: y2, z: z2 };
+}
+
+function projectTile(tile) {
+  const rotated = rotatePoint(tile.base);
+  const radius = SPHERE_RADIUS + tile.pressure * params.relief * 80 + tile.pulse * 18;
+  const camera = 2.75;
+  const scale = camera / (camera - rotated.z);
+  return {
+    tile,
+    x: CX + rotated.x * radius * scale,
+    y: CY + rotated.y * radius * scale,
+    depth: rotated.z,
+    scale,
+    rotated,
+  };
+}
+
+function localField(tile) {
+  let sum = 0;
+  for (const neighbor of tile.neighbors) {
+    const other = state.tiles[neighbor.index];
+    let weight = neighbor.weight * params.coupling;
+    if (other.artifactId === tile.artifactId) {
+      weight *= 1 + params.artifactAffinity;
+    }
+    sum += other.spin * weight;
+  }
+  return sum;
+}
+
+function metropolisStep() {
+  for (let i = 0; i < params.flipAttempts; i++) {
+    const tile = state.tiles[(Math.random() * state.tiles.length) | 0];
+    const field = localField(tile);
+    const dE = 2 * tile.spin * field;
+    tile.energy = dE;
+    if (dE < 0 || Math.random() < Math.exp(-dE / Math.max(params.temp, 0.001))) {
+      tile.spin *= -1;
+      tile.pulse = 1;
+    }
+  }
+}
+
+function pressureStep() {
+  let magnetization = 0;
+  let boundary = 0;
+
+  for (const tile of state.tiles) {
+    let disagreement = 0;
+    for (const neighbor of tile.neighbors) {
+      const other = state.tiles[neighbor.index];
+      if (other.spin !== tile.spin) disagreement += 1;
+    }
+    tile.pressure = disagreement / tile.neighbors.length;
+    tile.pulse *= 0.94;
+    magnetization += tile.spin;
+    boundary += tile.pressure;
+  }
+
+  magnetization /= state.tiles.length;
+  boundary /= state.tiles.length;
+
+  state.magHistory.push(magnetization);
+  if (state.magHistory.length > 160) state.magHistory.shift();
+
+  return { magnetization, boundary };
+}
+
+function drawBackground() {
+  const bg = ctx.createRadialGradient(CX, CY, 0, CX, CY, W * 0.58);
+  bg.addColorStop(0, "#fffdf8");
+  bg.addColorStop(1, "#ede2cd");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = "rgba(31,45,48,0.06)";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(34, 34, W - 68, H - 68);
+
+  ctx.beginPath();
+  ctx.arc(CX, CY, SPHERE_RADIUS + 34, 0, Math.PI * 2);
+  ctx.strokeStyle = "rgba(69,109,142,0.08)";
+  ctx.stroke();
+}
+
+function drawArtifactConstellation(selected) {
+  if (!selected || !flags.artifactThreads) return;
+  const related = state.projected.filter((entry) => entry.tile.artifactId === selected.artifactId);
+  if (related.length < 2) return;
+
+  const anchor = state.projected.find((entry) => entry.tile === selected);
+  if (!anchor) return;
+
+  for (const entry of related) {
+    if (entry.tile === selected) continue;
+    ctx.beginPath();
+    ctx.moveTo(anchor.x, anchor.y);
+    const mx = (anchor.x + entry.x) / 2;
+    const my = (anchor.y + entry.y) / 2 - 20;
+    ctx.quadraticCurveTo(mx, my, entry.x, entry.y);
+    ctx.strokeStyle = `hsla(${artifactFor(selected).hue}, 52%, 46%, 0.16)`;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+}
+
+function drawTiles() {
+  state.projected = state.tiles.map(projectTile);
+  state.projected.sort((a, b) => a.depth - b.depth);
+
+  drawArtifactConstellation(state.selectedTile);
+
+  const selectedArtifact = state.selectedTile ? state.selectedTile.artifactId : null;
+
+  for (const entry of state.projected) {
+    const { tile, x, y, scale, rotated } = entry;
+    const artifact = artifactFor(tile);
+    const hue = flags.galleryTint ? artifact.hue : 40;
+    const size = 6 + scale * 6 + tile.pressure * 5;
+    const lightness = tile.spin === 1 ? 30 : 74;
+    const saturation = 18 + tile.pressure * 38;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.atan2(rotated.y, rotated.x) + tile.glyphAngle * 0.12);
+
+    ctx.beginPath();
+    ctx.roundRect(-size * 0.52, -size * 0.52, size * 1.04, size * 1.04, 3.5);
+    ctx.fillStyle = `hsla(${hue}, ${saturation}%, ${lightness}%, ${tile.spin === 1 ? 0.84 : 0.62})`;
+    ctx.fill();
+    ctx.strokeStyle = `hsla(${hue}, 22%, ${tile.spin === 1 ? 18 : 46}%, 0.28)`;
+    ctx.lineWidth = 0.85;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(tile.glyphAngle) * size * 0.68, Math.sin(tile.glyphAngle) * size * 0.68);
+    ctx.strokeStyle = `hsla(${hue}, 46%, 42%, 0.35)`;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(Math.cos(tile.glyphAngle) * size * 0.76, Math.sin(tile.glyphAngle) * size * 0.76, 1.6, 0, Math.PI * 2);
+    ctx.fillStyle = `hsla(${hue}, 52%, 42%, 0.56)`;
+    ctx.fill();
+
+    if (state.hoveredTile === tile) {
+      ctx.beginPath();
+      ctx.roundRect(-size * 0.72, -size * 0.72, size * 1.44, size * 1.44, 4.2);
+      ctx.strokeStyle = "rgba(69,109,142,0.76)";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+
+    if (state.selectedTile === tile) {
+      ctx.beginPath();
+      ctx.roundRect(-size * 0.86, -size * 0.86, size * 1.72, size * 1.72, 4.5);
+      ctx.strokeStyle = "rgba(147,99,74,0.88)";
+      ctx.lineWidth = 1.55;
+      ctx.stroke();
+    } else if (selectedArtifact && tile.artifactId === selectedArtifact) {
+      ctx.beginPath();
+      ctx.roundRect(-size * 0.66, -size * 0.66, size * 1.32, size * 1.32, 4.0);
+      ctx.strokeStyle = "rgba(184,143,83,0.28)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  ctx.fillStyle = "rgba(31,45,48,0.26)";
+  ctx.font = "12px Consolas, monospace";
+  ctx.fillText("A.beta.3 / centroid capture", 26, 28);
+}
+
+function draw() {
+  drawBackground();
+  drawTiles();
+}
+
+function drawGraph() {
+  gctx.clearRect(0, 0, graph.width, graph.height);
+  gctx.fillStyle = "rgba(255,255,255,0.80)";
+  gctx.fillRect(0, 0, graph.width, graph.height);
+  gctx.strokeStyle = "rgba(31,45,48,0.10)";
+  gctx.strokeRect(0.5, 0.5, graph.width - 1, graph.height - 1);
+
+  if (state.magHistory.length < 2) return;
+
+  gctx.beginPath();
+  gctx.moveTo(16, graph.height / 2);
+  gctx.lineTo(graph.width - 14, graph.height / 2);
+  gctx.strokeStyle = "rgba(31,45,48,0.12)";
+  gctx.stroke();
+
+  gctx.beginPath();
+  const step = (graph.width - 30) / (state.magHistory.length - 1);
+  for (let i = 0; i < state.magHistory.length; i++) {
+    const x = 15 + i * step;
+    const y = graph.height - 14 - ((state.magHistory[i] + 1) / 2) * (graph.height - 28);
+    if (i === 0) gctx.moveTo(x, y);
+    else gctx.lineTo(x, y);
+  }
+  gctx.strokeStyle = "rgba(69,109,142,0.84)";
+  gctx.lineWidth = 2;
+  gctx.stroke();
+}
+
+function pickTile(event) {
+  const rect = canvas.getBoundingClientRect();
+  const x = (event.clientX - rect.left) * (W / rect.width);
+  const y = (event.clientY - rect.top) * (H / rect.height);
+  let best = null;
+  let bestDist = 16;
+
+  for (const entry of state.projected) {
+    const dist = Math.hypot(entry.x - x, entry.y - y);
+    if (dist < bestDist) {
+      best = entry.tile;
+      bestDist = dist;
+    }
+  }
+  return best;
+}
+
+function sharedArtifactCount(tile) {
+  if (!tile) return 0;
+  let count = 0;
+  for (const entry of state.tiles) {
+    if (entry.artifactId === tile.artifactId) count++;
+  }
+  return count;
+}
+
+function updateInspector(tile) {
+  document.getElementById("tileId").textContent = tile ? `tile-${tile.id}` : "none";
+  document.getElementById("tileSpin").textContent = tile ? (tile.spin === 1 ? "+1" : "-1") : "-";
+  document.getElementById("tilePressure").textContent = tile ? tile.pressure.toFixed(3) : "-";
+  document.getElementById("tileEnergy").textContent = tile ? tile.energy.toFixed(3) : "-";
+  document.getElementById("tileArtifact").textContent = tile ? artifactFor(tile).title : "-";
+  document.getElementById("tileShared").textContent = tile ? String(sharedArtifactCount(tile)) : "-";
+
+  const link = document.getElementById("galleryLink");
+  if (tile) {
+    const artifact = artifactFor(tile);
+    link.href = artifact.href;
+    link.textContent = `Open ${artifact.title}`;
+  } else {
+    link.href = "field.gallery.html";
+    link.textContent = "Open gallery";
+  }
+}
+
+function updateStats(stats) {
+  state.lastStats = stats;
+  document.getElementById("magValue").textContent = stats.magnetization.toFixed(3);
+  document.getElementById("boundaryValue").textContent = stats.boundary.toFixed(3);
+  document.getElementById("selectedValue").textContent = state.selectedTile ? "1" : "0";
+  document.getElementById("neighborValue").textContent = String(NEIGHBOR_COUNT);
+  document.getElementById("artifactCountValue").textContent = String(GALLERY_ENTRIES.length);
+  document.getElementById("trayCountValue").textContent = String(state.captureLog.length);
+
+  document.getElementById("statusLine").textContent =
+    `status: ${state.running ? "running" : "paused"} / topology: nearest-neighbor shell / gallery links: ${flags.galleryTint ? "on" : "off"}`;
+  document.getElementById("selectionLine").textContent =
+    state.selectedTile ? `selection: ${artifactFor(state.selectedTile).title}` :
+    state.hoveredTile ? `hover: ${artifactFor(state.hoveredTile).title}` :
+    "selection: none";
+}
+
+function bindRange(id, formatter) {
+  const input = document.getElementById(id);
+  input.addEventListener("input", () => {
+    params[id] = parseFloat(input.value);
+    document.getElementById(`${id}Out`).textContent = formatter ? formatter(params[id]) : input.value;
+  });
+}
+
+function bindFlag(id, key) {
+  document.getElementById(id).addEventListener("change", (event) => {
+    flags[key] = event.target.checked;
+    if (key === "hoverInspect" && !flags.hoverInspect) {
+      state.hoveredTile = null;
+      if (!state.selectedTile) updateInspector(null);
+    }
+  });
+}
+
+canvas.addEventListener("mousemove", (event) => {
+  if (!flags.hoverInspect) return;
+  state.hoveredTile = pickTile(event);
+  if (!state.selectedTile) updateInspector(state.hoveredTile);
+});
+
+canvas.addEventListener("mouseleave", () => {
+  state.hoveredTile = null;
+  if (!state.selectedTile) updateInspector(null);
+});
+
+canvas.addEventListener("click", (event) => {
+  state.selectedTile = pickTile(event);
+  updateInspector(state.selectedTile);
+});
+
+document.getElementById("toggleRun").addEventListener("click", () => {
+  state.running = !state.running;
+  document.getElementById("toggleRun").textContent = state.running ? "Pause" : "Resume";
+});
+
+document.getElementById("stepFrame").addEventListener("click", () => {
+  if (state.running) {
+    state.running = false;
+    document.getElementById("toggleRun").textContent = "Resume";
+  }
+  metropolisStep();
+  const stats = pressureStep();
+  if (flags.autoRotate) state.rotY += params.rotationSpeed;
+  draw();
+  drawGraph();
+  updateStats(stats);
+});
+
+document.getElementById("reseedSpins").addEventListener("click", () => {
+  for (const tile of state.tiles) {
+    tile.spin = Math.random() > 0.5 ? 1 : -1;
+    tile.pressure = 0;
+    tile.energy = 0;
+    tile.pulse = 0;
+  }
+  state.magHistory = [];
+});
+
+document.getElementById("repointTiles").addEventListener("click", () => {
+  for (const tile of state.tiles) {
+    tile.artifactId = randomArtifact().id;
+    tile.glyphAngle = Math.random() * Math.PI * 2;
+  }
+  updateInspector(state.selectedTile || state.hoveredTile);
+});
+
+document.getElementById("capturePng").addEventListener("click", capturePng);
+document.getElementById("exportManifest").addEventListener("click", exportManifest);
+
+bindRange("temp", (v) => v.toFixed(2));
+bindRange("coupling", (v) => v.toFixed(2));
+bindRange("artifactAffinity", (v) => v.toFixed(2));
+bindRange("relief", (v) => v.toFixed(2));
+bindRange("rotationSpeed", (v) => v.toFixed(4));
+bindRange("flipAttempts", (v) => String(Math.round(v)));
+
+bindFlag("flagArtifactThreads", "artifactThreads");
+bindFlag("flagHoverInspect", "hoverInspect");
+bindFlag("flagGalleryTint", "galleryTint");
+bindFlag("flagAutoRotate", "autoRotate");
+
+function loop() {
+  let stats;
+  if (state.running) {
+    metropolisStep();
+    stats = pressureStep();
+    if (flags.autoRotate) state.rotY += params.rotationSpeed;
+  } else {
+    const boundary = state.tiles.reduce((sum, tile) => sum + tile.pressure, 0) / state.tiles.length;
+    const magnetization = state.tiles.reduce((sum, tile) => sum + tile.spin, 0) / state.tiles.length;
+    stats = { magnetization, boundary };
+  }
+
+  draw();
+  if (state.frame % 4 === 0) drawGraph();
+  updateStats(stats);
+  if (state.selectedTile) updateInspector(state.selectedTile);
+  else updateInspector(state.hoveredTile);
+  state.frame++;
+  requestAnimationFrame(loop);
+}
+
+initTiles();
+loadArtifactLog();
+renderArtifactTray();
+updateInspector(null);
+loop();
+</script>
+</body>
+</html>

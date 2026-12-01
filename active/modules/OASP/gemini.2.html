@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"><title>Celestial ECC Glitch Synth</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background: #020617; color: #818cf8; font-family: 'Courier New', Courier, monospace; }
+        canvas { border: 1px solid rgba(129, 140, 248, 0.3); border-radius: 12px; cursor: crosshair; }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center min-h-screen p-6">
+    <div class="text-center mb-8">
+        <h1 class="text-3xl font-black tracking-tighter uppercase italic text-transparent bg-clip-text bg-gradient-to-r from-indigo-500 to-pink-500">
+            Celestial ECC Glitch
+        </h1>
+        <p class="text-[10px] tracking-[0.5em] text-indigo-300/50 mt-2">DETERMINISTIC MULTIVERSE RENDERER</p>
+    </div>
+
+    <div class="relative group">
+        <canvas id="orbitCanvas" width="800" height="500"></canvas>
+        <div id="status" class="absolute top-4 right-4 text-[9px] font-bold text-pink-500/80 uppercase">SYSTEM: IDLE</div>
+    </div>
+
+    <div class="mt-8 flex flex-wrap gap-4 items-center bg-gray-900/50 p-4 rounded-xl border border-indigo-500/20 shadow-xl">
+        <input id="seedInput" type="text" value="fractal-glitch-0x1" 
+               class="bg-black border border-indigo-500/40 px-4 py-3 rounded-lg text-indigo-100 focus:ring-2 focus:ring-pink-500 outline-none w-72">
+        
+        <button id="generateBtn" class="bg-indigo-600 hover:bg-pink-600 text-white px-8 py-3 rounded-lg font-black transition-all hover:scale-105 active:scale-95 uppercase">
+            Initiate Genesis
+        </button>
+        
+        <button id="downloadBtn" disabled class="bg-gray-800 text-gray-500 px-6 py-3 rounded-lg font-bold opacity-50 cursor-not-allowed">
+            Export .WAV
+        </button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('orbitCanvas');
+        const ctx = canvas.getContext('2d');
+        let currentAudioBuffer = null;
+        let animId = null;
+
+        // --- Cryptography & Math ---
+        const hash256 = (data) => {
+            let h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+            for (let i = 0; i < data.length; i++) h[i % 8] = (Math.imul(h[i % 8] ^ data[i], 0x9e3779b9) >>> 0);
+            return h;
+        };
+
+        const eccStep = (P, seedH) => ({
+            x: (Math.imul(P.x ^ seedH[4], 0x9e3779b9) + P.y) >>> 0,
+            y: (Math.imul(P.y ^ seedH[5], 0x6c62272e) + P.x) >>> 0
+        });
+
+        // --- 4-Body Physics ---
+        function initSystem(seedBytes) {
+            const h = hash256(seedBytes);
+            return Array.from({length: 4}, (_, i) => ({
+                x: Math.cos(i * 1.5) * (80 + (h[i] % 100)),
+                y: Math.sin(i * 1.5) * (80 + (h[i] % 100)),
+                vx: -Math.sin(i * 1.5) * 0.4, vy: Math.cos(i * 1.5) * 0.4,
+                mass: 25 + (h[i] % 40)
+            }));
+        }
+
+        function stepSystem(bodies) {
+            const G = 0.55, DT = 0.4;
+            return bodies.map((b1, i) => {
+                let ax = 0, ay = 0;
+                bodies.forEach((b2, j) => {
+                    if (i === j) return;
+                    const dx = b2.x - b1.x, dy = b2.y - b1.y;
+                    const distSq = dx*dx + dy*dy + 0.1;
+                    const force = G * b2.mass / distSq;
+                    ax += force * dx / Math.sqrt(distSq);
+                    ay += force * dy / Math.sqrt(distSq);
+                });
+                return { ...b1, vx: b1.vx + ax * DT, vy: b1.vy + ay * DT, x: b1.x + b1.vx * DT, y: b1.y + b1.vy * DT };
+            });
+        }
+
+        // --- WAV Encoder ---
+        function bufferToWav(buffer) {
+            const numOfChan = 2, length = buffer.length * 4 + 44, out = new ArrayBuffer(length), view = new DataView(out);
+            let pos = 0;
+            const setU32 = (d) => { view.setUint32(pos, d, true); pos += 4; };
+            const setU16 = (d) => { view.setUint16(pos, d, true); pos += 2; };
+
+            setU32(0x46464952); setU32(length - 8); setU32(0x45564157);
+            setU32(0x20746d66); setU32(16); setU16(1); setU16(numOfChan);
+            setU32(buffer.sampleRate); setU32(buffer.sampleRate * 4);
+            setU16(4); setU16(16); setU32(0x61746164); setU32(length - 44);
+
+            for (let i = 0; i < buffer.length; i++) {
+                for (let ch = 0; ch < 2; ch++) {
+                    let s = Math.max(-1, Math.min(1, buffer.getChannelData(ch)[i]));
+                    view.setInt16(pos, s < 0 ? s * 0x8000 : s * 0x7FFF, true); pos += 2;
+                }
+            }
+            return new Blob([view], { type: 'audio/wav' });
+        }
+
+        // --- Main Genesis ---
+        document.getElementById('generateBtn').addEventListener('click', async () => {
+            const seed = document.getElementById('seedInput').value;
+            const status = document.getElementById('status');
+            const bytes = Array.from(seed).map(c => c.charCodeAt(0));
+            const h = hash256(bytes);
+            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            
+            status.innerText = "GENESISING...";
+            
+            // Audio Rendering with ECC Glitch
+            const duration = 4.0;
+            const sr = audioCtx.sampleRate;
+            const buffer = audioCtx.createBuffer(2, sr * duration, sr);
+            const L = buffer.getChannelData(0), R = buffer.getChannelData(1);
+            
+            let bodies = initSystem(bytes);
+            let eccP = { x: h[0], y: h[1] };
+            let phase = 0;
+
+            for (let i = 0; i < buffer.length; i++) {
+                if (i % 120 === 0) {
+                    bodies = stepSystem(bodies);
+                    eccP = eccStep(eccP, h);
+                }
+                const avgR = bodies.reduce((s, b) => s + Math.sqrt(b.x**2 + b.y**2), 0) / 4;
+                const glitch = (eccP.x % 100) / 500; // Injection of ECC into frequency
+                
+                const freq = (120 + (avgR % 600)) * (1 + glitch);
+                phase += (2 * Math.PI * freq) / sr;
+                
+                // Add metallic overtones using ECC point 'y'
+                const sample = Math.sin(phase) + 0.3 * Math.sin(phase * (2 + (eccP.y % 3)));
+                L[i] = R[i] = sample * 0.2;
+            }
+
+            const src = audioCtx.createBufferSource();
+            src.buffer = buffer; src.connect(audioCtx.destination); src.start();
+            currentAudioBuffer = buffer;
+            document.getElementById('downloadBtn').disabled = false;
+            document.getElementById('downloadBtn').classList.remove('opacity-50', 'cursor-not-allowed');
+
+            // Render Visuals
+            let history = [], stars = Array.from({length: 100}, (_, i) => ({
+                x: (h[i % 8] * (i + 1)) % 800, y: (h[(i + 2) % 8] * (i + 5)) % 500,
+                s: (h[i % 8] % 3) + 1
+            }));
+
+            if (animId) cancelAnimationFrame(animId);
+            bodies = initSystem(bytes);
+
+            const frame = () => {
+                bodies = stepSystem(bodies);
+                history.push(JSON.parse(JSON.stringify(bodies)));
+                if (history.length > 80) history.shift();
+
+                ctx.fillStyle = '#020617'; ctx.fillRect(0,0,800,500);
+                
+                // Stars
+                ctx.fillStyle = 'white';
+                stars.forEach(s => { ctx.globalAlpha = Math.random() * 0.5 + 0.5; ctx.fillRect(s.x, s.y, s.s, s.s); });
+
+                // Orbits
+                history.forEach((pts, idx) => {
+                    ctx.globalAlpha = idx / 80;
+                    pts.forEach((b, bi) => {
+                        ctx.fillStyle = ['#6366f1', '#ec4899', '#10b981', '#f59e0b'][bi];
+                        ctx.beginPath(); ctx.arc(400 + b.x, 250 + b.y, 2, 0, Math.PI*2); ctx.fill();
+                    });
+                });
+                animId = requestAnimationFrame(frame);
+            };
+            frame();
+            status.innerText = "SYSTEM: ONLINE";
+        });
+
+        document.getElementById('downloadBtn').onclick = () => {
+            const url = URL.createObjectURL(bufferToWav(currentAudioBuffer));
+            const a = document.createElement('a'); a.href = url; a.download = 'ecc-glitch.wav'; a.click();
+        };
+    </script>
+</body>
+</html>

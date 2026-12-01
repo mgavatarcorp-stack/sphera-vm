@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spherai Audio Seed</title>
+  <style>
+    :root {
+      --bg: #0c1016;
+      --panel: rgba(18, 24, 34, 0.9);
+      --panel-border: rgba(173, 216, 255, 0.14);
+      --text: #edf5ff;
+      --muted: #9db0c5;
+      --accent: #8ae7d1;
+      --accent-2: #ffd884;
+      --accent-3: #9eb0ff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+      background:
+        radial-gradient(circle at top, rgba(138, 231, 209, 0.12), transparent 32%),
+        radial-gradient(circle at bottom right, rgba(158, 176, 255, 0.12), transparent 30%),
+        linear-gradient(180deg, #0c1016, #111a26);
+      color: var(--text);
+      font-family: Georgia, "Times New Roman", serif;
+    }
+
+    body {
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+
+    .shell {
+      width: min(760px, 100%);
+      display: grid;
+      gap: 16px;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 24px;
+      padding: 18px 20px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.25);
+      backdrop-filter: blur(14px);
+    }
+
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+
+    h1 {
+      font-size: clamp(28px, 5vw, 42px);
+      margin-bottom: 8px;
+    }
+
+    .lede {
+      color: var(--muted);
+      line-height: 1.5;
+      max-width: 60ch;
+      font-size: 15px;
+    }
+
+    .eyebrow {
+      margin-bottom: 10px;
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.18em;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px 16px;
+      margin-top: 14px;
+    }
+
+    label {
+      display: grid;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+    }
+
+    button,
+    select,
+    input[type="range"] {
+      accent-color: var(--accent);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    button {
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.06);
+      color: var(--text);
+      padding: 11px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      font: inherit;
+    }
+
+    button:hover {
+      background: rgba(255,255,255,0.1);
+    }
+
+    .primary {
+      background: linear-gradient(90deg, rgba(138,231,209,0.22), rgba(255,216,132,0.18));
+    }
+
+    .readout {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .metric {
+      padding: 14px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .metric .label {
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+    }
+
+    .metric .value {
+      margin-top: 8px;
+      font-size: 24px;
+    }
+
+    .visual {
+      display: grid;
+      gap: 14px;
+    }
+
+    .ring {
+      width: min(300px, 68vw);
+      aspect-ratio: 1;
+      margin: 0 auto;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.08);
+      display: grid;
+      place-items: center;
+      background:
+        radial-gradient(circle, rgba(138,231,209,0.18), rgba(17,26,38,0.2) 44%, rgba(17,26,38,0.88) 70%);
+      box-shadow:
+        inset 0 0 40px rgba(138,231,209,0.08),
+        0 0 60px rgba(158,176,255,0.08);
+      transform: scale(var(--ring-scale, 1));
+      transition: transform 90ms linear, box-shadow 90ms linear;
+    }
+
+    .core {
+      width: 28%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,255,255,0.92), rgba(138,231,209,0.38));
+      box-shadow: 0 0 28px rgba(138,231,209,0.28);
+      opacity: var(--core-alpha, 0.7);
+      transition: opacity 90ms linear;
+    }
+
+    .voice-bars {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      align-items: end;
+      height: 120px;
+    }
+
+    .bar-wrap {
+      display: grid;
+      gap: 8px;
+      justify-items: center;
+    }
+
+    .bar {
+      width: 100%;
+      max-width: 90px;
+      height: calc(20px + var(--level, 0) * 80px);
+      border-radius: 18px 18px 10px 10px;
+      background: linear-gradient(180deg, var(--bar-color), rgba(255,255,255,0.08));
+      transition: height 90ms linear;
+      box-shadow: 0 0 20px color-mix(in srgb, var(--bar-color) 35%, transparent);
+    }
+
+    .small {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    @media (max-width: 680px) {
+      .controls,
+      .readout {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <section class="panel">
+      <div class="eyebrow">Spherai Audio Seed</div>
+      <h1>Small dry ground</h1>
+      <p class="lede">
+        This is a tiny sound-first Spherai surface. No lore maze, no giant mechanic stack.
+        Just a breathing tone body with a few controls so we can learn what “alive” feels like in the ears first.
+      </p>
+      <div class="actions">
+        <button id="startButton" class="primary">Start Audio</button>
+        <button id="pulseButton">Pulse</button>
+        <button id="driftButton">Drift Mode: Off</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="eyebrow">Tone Body</div>
+      <div class="readout">
+        <div class="metric">
+          <div class="label">State</div>
+          <div class="value" id="stateValue">quiet</div>
+        </div>
+        <div class="metric">
+          <div class="label">Base Freq</div>
+          <div class="value" id="freqValue">220 Hz</div>
+        </div>
+        <div class="metric">
+          <div class="label">Breath</div>
+          <div class="value" id="breathValue">0.40</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <label>
+          Base Frequency
+          <input id="baseFreq" type="range" min="110" max="440" value="220" />
+        </label>
+        <label>
+          Breath Rate
+          <input id="breathRate" type="range" min="5" max="80" value="24" />
+        </label>
+        <label>
+          Warmth
+          <input id="warmth" type="range" min="0" max="100" value="38" />
+        </label>
+        <label>
+          Width
+          <input id="width" type="range" min="0" max="100" value="32" />
+        </label>
+      </div>
+    </section>
+
+    <section class="panel visual">
+      <div class="eyebrow">Live Read</div>
+      <div class="ring" id="ring">
+        <div class="core" id="core"></div>
+      </div>
+      <div class="voice-bars">
+        <div class="bar-wrap">
+          <div class="bar" id="bar1" style="--bar-color: var(--accent); --level: 0;"></div>
+          <div class="small">root</div>
+        </div>
+        <div class="bar-wrap">
+          <div class="bar" id="bar2" style="--bar-color: var(--accent-2); --level: 0;"></div>
+          <div class="small">fifth</div>
+        </div>
+        <div class="bar-wrap">
+          <div class="bar" id="bar3" style="--bar-color: var(--accent-3); --level: 0;"></div>
+          <div class="small">air</div>
+        </div>
+      </div>
+      <p class="small" id="note">
+        Start audio, then adjust the body until it feels less like a synth preset and more like a presence.
+      </p>
+    </section>
+  </main>
+
+  <script>
+    const startButton = document.getElementById("startButton");
+    const pulseButton = document.getElementById("pulseButton");
+    const driftButton = document.getElementById("driftButton");
+    const baseFreqEl = document.getElementById("baseFreq");
+    const breathRateEl = document.getElementById("breathRate");
+    const warmthEl = document.getElementById("warmth");
+    const widthEl = document.getElementById("width");
+
+    const stateValueEl = document.getElementById("stateValue");
+    const freqValueEl = document.getElementById("freqValue");
+    const breathValueEl = document.getElementById("breathValue");
+    const ringEl = document.getElementById("ring");
+    const coreEl = document.getElementById("core");
+    const noteEl = document.getElementById("note");
+    const bars = [
+      document.getElementById("bar1"),
+      document.getElementById("bar2"),
+      document.getElementById("bar3"),
+    ];
+
+    let audio;
+    let masterGain;
+    let lowpass;
+    let voices = [];
+    let lfo;
+    let lfoDepth;
+    let started = false;
+    let driftMode = false;
+    let pulseUntil = 0;
+
+    function currentSettings() {
+      return {
+        baseFreq: Number(baseFreqEl.value),
+        breathRate: Number(breathRateEl.value) / 100,
+        warmth: Number(warmthEl.value) / 100,
+        width: Number(widthEl.value) / 100,
+      };
+    }
+
+    function ensureAudio() {
+      if (audio) return;
+
+      const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+      audio = new AudioContextCtor();
+
+      masterGain = audio.createGain();
+      masterGain.gain.value = 0.0001;
+
+      lowpass = audio.createBiquadFilter();
+      lowpass.type = "lowpass";
+      lowpass.frequency.value = 1400;
+      lowpass.Q.value = 0.7;
+
+      lfo = audio.createOscillator();
+      lfo.type = "sine";
+      lfo.frequency.value = 0.24;
+
+      lfoDepth = audio.createGain();
+      lfoDepth.gain.value = 18;
+      lfo.connect(lfoDepth);
+
+      const configs = [
+        { type: "sine", ratio: 1, gain: 0.28 },
+        { type: "triangle", ratio: 1.5, gain: 0.18 },
+        { type: "sine", ratio: 2.02, gain: 0.12 },
+      ];
+
+      voices = configs.map((config) => {
+        const osc = audio.createOscillator();
+        osc.type = config.type;
+        const gain = audio.createGain();
+        gain.gain.value = 0;
+        osc.connect(gain);
+        gain.connect(lowpass);
+        lfoDepth.connect(osc.frequency);
+        osc.start();
+        return { ...config, osc, gain, gainBase: config.gain };
+      });
+
+      lowpass.connect(masterGain);
+      masterGain.connect(audio.destination);
+      lfo.start();
+    }
+
+    function applySettings(now = audio?.currentTime || 0) {
+      if (!audio) return;
+      const settings = currentSettings();
+      const spread = settings.width * 14;
+      const warmthCutoff = 600 + settings.warmth * 2200;
+
+      lowpass.frequency.cancelScheduledValues(now);
+      lowpass.frequency.linearRampToValueAtTime(warmthCutoff, now + 0.12);
+
+      lfo.frequency.cancelScheduledValues(now);
+      lfo.frequency.linearRampToValueAtTime(settings.breathRate, now + 0.12);
+
+      lfoDepth.gain.cancelScheduledValues(now);
+      lfoDepth.gain.linearRampToValueAtTime(12 + settings.width * 30, now + 0.12);
+
+      const freqs = [
+        settings.baseFreq,
+        settings.baseFreq * 1.5 + spread,
+        settings.baseFreq * 2 - spread * 0.5,
+      ];
+
+      voices.forEach((voice, index) => {
+        voice.osc.frequency.cancelScheduledValues(now);
+        voice.osc.frequency.linearRampToValueAtTime(freqs[index], now + 0.12);
+      });
+
+      freqValueEl.textContent = `${Math.round(settings.baseFreq)} Hz`;
+      breathValueEl.textContent = settings.breathRate.toFixed(2);
+    }
+
+    function startAudio() {
+      ensureAudio();
+      if (audio.state === "suspended") {
+        audio.resume();
+      }
+
+      const now = audio.currentTime;
+      const settings = currentSettings();
+
+      voices[0].gainBase = 0.22 + settings.warmth * 0.08;
+      voices[1].gainBase = 0.12 + settings.warmth * 0.10;
+      voices[2].gainBase = 0.05 + settings.width * 0.08;
+
+      voices.forEach((voice) => {
+        voice.gain.gain.cancelScheduledValues(now);
+      });
+
+      masterGain.gain.cancelScheduledValues(now);
+      masterGain.gain.linearRampToValueAtTime(0.22, now + 0.35);
+      started = true;
+      stateValueEl.textContent = "breathing";
+      noteEl.textContent = "The body is awake. Small adjustments matter now.";
+      startButton.textContent = "Audio Running";
+      applySettings(now);
+    }
+
+    function pulse() {
+      if (!audio) return;
+      const now = audio.currentTime;
+      pulseUntil = performance.now() + 600;
+      stateValueEl.textContent = "pulse";
+
+      masterGain.gain.cancelScheduledValues(now);
+      masterGain.gain.linearRampToValueAtTime(0.34, now + 0.04);
+      masterGain.gain.linearRampToValueAtTime(0.22, now + 0.45);
+    }
+
+    function updateVoiceBases() {
+      if (!audio) return;
+      const settings = currentSettings();
+      voices[0].gainBase = 0.22 + settings.warmth * 0.08;
+      voices[1].gainBase = 0.12 + settings.warmth * 0.10;
+      voices[2].gainBase = 0.05 + settings.width * 0.08;
+    }
+
+    function animate() {
+      const settings = currentSettings();
+      const t = performance.now() * 0.001;
+      const breath = 0.5 + 0.5 * Math.sin(t * settings.breathRate * Math.PI * 2);
+      const pulseBoost = performance.now() < pulseUntil ? 0.26 : 0;
+
+      if (started && audio) {
+        updateVoiceBases();
+        const now = audio.currentTime;
+        const drift = driftMode ? Math.sin(t * 0.13) * 6 : 0;
+        const freqs = [
+          settings.baseFreq + drift,
+          settings.baseFreq * 1.5 + settings.width * 14 - drift * 0.4,
+          settings.baseFreq * 2 - settings.width * 7 + drift * 0.25,
+        ];
+
+        voices.forEach((voice, index) => {
+          const level = voice.gainBase * (0.74 + breath * 0.42 + (index === 1 ? pulseBoost * 0.7 : pulseBoost));
+          voice.osc.frequency.setTargetAtTime(freqs[index], now, 0.12);
+          voice.gain.gain.setTargetAtTime(level, now, 0.08);
+          bars[index].style.setProperty("--level", String(Math.min(1, level / 0.42)));
+        });
+
+        lowpass.frequency.setTargetAtTime(700 + settings.warmth * 2400 + breath * 160, now, 0.12);
+      }
+
+      ringEl.style.setProperty("--ring-scale", String(0.94 + breath * 0.1 + pulseBoost * 0.08));
+      coreEl.style.setProperty("--core-alpha", String(0.52 + breath * 0.34 + pulseBoost * 0.3));
+
+      if (performance.now() >= pulseUntil && stateValueEl.textContent === "pulse") {
+        stateValueEl.textContent = started ? "breathing" : "quiet";
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    startButton.addEventListener("click", startAudio);
+    pulseButton.addEventListener("click", pulse);
+    driftButton.addEventListener("click", () => {
+      driftMode = !driftMode;
+      driftButton.textContent = `Drift Mode: ${driftMode ? "On" : "Off"}`;
+      noteEl.textContent = driftMode
+        ? "Drift is on. The tone body now wanders a little."
+        : "Drift is off. The tone body holds still.";
+    });
+
+    [baseFreqEl, breathRateEl, warmthEl, widthEl].forEach((input) => {
+      input.addEventListener("input", () => {
+        if (audio) applySettings(audio.currentTime);
+      });
+    });
+
+    animate();
+  </script>
+</body>
+</html>

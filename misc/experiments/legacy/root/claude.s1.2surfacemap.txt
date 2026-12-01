@@ -1,0 +1,467 @@
+import { useState, useRef, useEffect, useCallback } from "react";
+
+// ── PHYSICS CONSTANTS ────────────────────────────────────────
+const G_DEFAULT = 0.12;
+const DAMPING_DEFAULT = 0.92;
+const ORIGIN_PULL = 0.0008; // soft return to origin so escapees come back
+const MAX_VEL = 4.0;
+
+// ── KERNEL ───────────────────────────────────────────────────
+function makeKernel(saved) {
+  return {
+    tick: saved?.tick || 0,
+    G: saved?.G ?? G_DEFAULT,
+    damping: saved?.damping ?? DAMPING_DEFAULT,
+    spheres: saved?.spheres ? hydrateAll(saved.spheres) : {},
+  };
+}
+
+function hydrateSphere(name, raw) {
+  return {
+    name,
+    mentions: raw.mentions || 1,
+    pos: raw.pos ? [...raw.pos] : [0, 0, 0],
+    vel: raw.vel ? [...raw.vel] : [0, 0, 0],
+    friends: raw.friends ? { ...raw.friends } : {},
+    born: raw.born || 0,
+    lastTick: raw.lastTick || 0,
+    color: raw.color || `hsl(${Math.abs(name.split('').reduce((h,c)=>((h<<5)-h)+c.charCodeAt(0),0))%360},70%,62%)`,
+    radius: 1.8 + Math.log(Math.max(raw.mentions||1, 1)) * 1.2,
+  };
+}
+
+function hydrateAll(raw) {
+  const out = {};
+  Object.entries(raw).forEach(([k, v]) => { out[k] = hydrateSphere(k, v); });
+  return out;
+}
+
+function extractWords(text) {
+  return [...new Set(
+    text.toLowerCase().replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(w => w.length > 3)
+  )];
+}
+
+function colorFor(name) {
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = ((h << 5) - h) + name.charCodeAt(i);
+  return `hsl(${Math.abs(h) % 360},70%,62%)`;
+}
+
+function tickKernel(kernel, text) {
+  const k = { ...kernel, tick: kernel.tick + 1 };
+  k.spheres = { ...k.spheres };
+  const words = extractWords(text);
+  const recent = Object.values(k.spheres).filter(s => k.tick - s.lastTick < 6).map(s => s.name);
+
+  words.forEach(w => {
+    if (k.spheres[w]) {
+      const s = { ...k.spheres[w] };
+      s.mentions++;
+      s.lastTick = k.tick;
+      s.radius = 1.8 + Math.log(s.mentions) * 1.2;
+      // link to recent context
+      recent.forEach(r => { if (r !== w) s.friends = { ...s.friends, [r]: (s.friends[r]||0)+1 }; });
+      k.spheres[w] = s;
+    } else {
+      k.spheres[w] = hydrateSphere(w, {
+        mentions: 1,
+        pos: [(Math.random()-.5)*6, (Math.random()-.5)*6, (Math.random()-.5)*6],
+        vel: [0,0,0], friends: {}, born: k.tick, lastTick: k.tick,
+        color: colorFor(w),
+      });
+    }
+  });
+
+  return stepPhysics(k);
+}
+
+function stepPhysics(kernel) {
+  const k = { ...kernel };
+  const list = Object.values(k.spheres);
+  const G = k.G, damp = k.damping;
+
+  // copy vels/pos for mutation
+  const state = {};
+  list.forEach(s => { state[s.name] = { pos: [...s.pos], vel: [...s.vel] }; });
+
+  // n-body
+  for (let i = 0; i < list.length; i++) {
+    for (let j = i+1; j < list.length; j++) {
+      const a = list[i], b = list[j];
+      const pa = state[a.name].pos, pb = state[b.name].pos;
+      const dx=pb[0]-pa[0], dy=pb[1]-pa[1], dz=pb[2]-pa[2];
+      const dist2 = dx*dx+dy*dy+dz*dz + 0.5;
+      const dist = Math.sqrt(dist2);
+
+      // friendship attraction
+      const bond = Math.max(a.friends[b.name]||0, b.friends[a.name]||0);
+      const attract = bond > 0 ? G * bond * 0.4 / dist2 : 0;
+
+      // stranger repulsion (short range)
+      const minD = a.radius + b.radius + (bond > 0 ? 0 : 2);
+      const repel = dist < minD ? G * 2 / dist2 : 0;
+
+      const fx = (attract - repel) * dx/dist;
+      const fy = (attract - repel) * dy/dist;
+      const fz = (attract - repel) * dz/dist;
+
+      state[a.name].vel[0] += fx; state[a.name].vel[1] += fy; state[a.name].vel[2] += fz;
+      state[b.name].vel[0] -= fx; state[b.name].vel[1] -= fy; state[b.name].vel[2] -= fz;
+    }
+
+    // soft origin pull — keeps things in frame
+    const s = list[i], ps = state[s.name];
+    ps.vel[0] += -ps.pos[0] * ORIGIN_PULL;
+    ps.vel[1] += -ps.pos[1] * ORIGIN_PULL;
+    ps.vel[2] += -ps.pos[2] * ORIGIN_PULL;
+
+    // damping + velocity cap
+    for (let ax = 0; ax < 3; ax++) {
+      ps.vel[ax] *= damp;
+      ps.vel[ax] = Math.max(-MAX_VEL, Math.min(MAX_VEL, ps.vel[ax]));
+    }
+
+    // integrate
+    ps.pos[0] += ps.vel[0]; ps.pos[1] += ps.vel[1]; ps.pos[2] += ps.vel[2];
+  }
+
+  // write back
+  const newSpheres = {};
+  list.forEach(s => {
+    newSpheres[s.name] = { ...s, pos: state[s.name].pos, vel: state[s.name].vel };
+  });
+  k.spheres = newSpheres;
+  return k;
+}
+
+// ── N-DIMENSIONAL PROJECTOR ──────────────────────────────────
+// dims 0-2 → standard xyz
+// dim 3+  → each extra dim adds a phase-shifted planar offset
+//           and a slow rotation of θ = dim * φ per frame
+//
+// projection pipeline per sphere:
+//   1. take pos[0..2] as base xyz
+//   2. for each dim d ≥ 3: add planar displacement
+//      (+cos(phase+t*ω)*pos[d], +sin(phase+t*ω)*pos[d], 0)
+//      where phase = d * (2π/N_DIMS), ω = 0.004 * d
+//   3. standard perspective project xyz → screen
+
+function projectND(pos, W, H, t) {
+  let x = pos[0] || 0;
+  let y = pos[1] || 0;
+  let z = pos[2] || 0;
+
+  const NDIMS = pos.length;
+  for (let d = 3; d < NDIMS; d++) {
+    const phase = d * (Math.PI * 2 / Math.max(NDIMS, 4));
+    const omega = 0.004 * d;
+    const ang = phase + t * omega;
+    // displace x,y by the d-th component projected onto rotating plane
+    x += Math.cos(ang) * (pos[d] || 0);
+    y += Math.sin(ang) * (pos[d] || 0);
+    // z shifts slightly so depth encodes extra dims too
+    z += (pos[d] || 0) * 0.2;
+  }
+
+  const sc = 380 / (380 + z * 5 + 10);
+  return { x: W/2 + x * 24 * sc, y: H/2 - y * 24 * sc, sc, z };
+}
+
+// ── CANVAS ───────────────────────────────────────────────────
+function SpheraCanvas({ kernel }) {
+  const ref = useRef(null);
+  const kRef = useRef(kernel);
+  const animRef = useRef(null);
+  const tRef = useRef(0);
+  kRef.current = kernel;
+
+  useEffect(() => {
+    const canvas = ref.current; if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+
+    const draw = () => {
+      tRef.current++;
+      const t = tRef.current;
+      const k = kRef.current;
+      const W = canvas.width, H = canvas.height;
+
+      // PS2-style motion blur persistence
+      ctx.fillStyle = 'rgba(8,0,15,0.13)';
+      ctx.fillRect(0, 0, W, H);
+
+      const spheres = Object.values(k.spheres);
+
+      // dim indicator — show how many dims are live
+      const maxDims = Math.max(...spheres.map(s => s.pos.length), 3);
+      if (maxDims > 3) {
+        ctx.fillStyle = 'rgba(180,140,255,0.2)';
+        ctx.font = '9px monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(`∂${maxDims}`, 10, H - 10);
+      }
+
+      // project all
+      const projected = spheres.map(s => ({
+        ...s,
+        p: projectND(s.pos, W, H, t)
+      }));
+
+      // dim-tier plane rings (visual hint of extra dims rotating)
+      if (maxDims > 3) {
+        for (let d = 3; d < maxDims; d++) {
+          const phase = d * (Math.PI * 2 / Math.max(maxDims, 4));
+          const omega = 0.004 * d;
+          const ang = phase + t * omega;
+          const rx = W/2 + Math.cos(ang) * 60 * d;
+          const ry = H/2 - Math.sin(ang) * 60 * d;
+          ctx.strokeStyle = `rgba(180,140,255,${0.04})`;
+          ctx.lineWidth = 0.5;
+          ctx.setLineDash([2, 8]);
+          ctx.beginPath(); ctx.arc(W/2, H/2, 60*d, 0, Math.PI*2); ctx.stroke();
+          ctx.setLineDash([]);
+          // axis tick
+          ctx.fillStyle = `rgba(180,140,255,0.15)`;
+          ctx.fillRect(rx-1, ry-1, 2, 2);
+        }
+      }
+
+      // connections
+      projected.forEach(a => {
+        Object.entries(a.friends).forEach(([bName, w]) => {
+          const b = projected.find(s => s.name === bName);
+          if (!b || bName <= a.name) return;
+          ctx.strokeStyle = `rgba(167,139,250,${Math.min(w/8, 0.55)})`;
+          ctx.lineWidth = Math.min(w * 0.25, 1.8);
+          ctx.setLineDash([]);
+          ctx.beginPath(); ctx.moveTo(a.p.x, a.p.y); ctx.lineTo(b.p.x, b.p.y); ctx.stroke();
+        });
+      });
+
+      // spheres back→front
+      [...projected].sort((a,b) => a.p.z - b.p.z).forEach(s => {
+        const { x, y, sc } = s.p;
+        const r = s.radius * 4 * sc;
+
+        // extra-dim shimmer — phase ring if >3d
+        if (s.pos.length > 3) {
+          const shimA = 0.08 + 0.06 * Math.sin(t * 0.04 + s.born);
+          ctx.strokeStyle = s.color.replace('hsl','hsla').replace(')',`,${shimA})`);
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.arc(x, y, r * 1.6, 0, Math.PI*2); ctx.stroke();
+        }
+
+        // glow
+        const grd = ctx.createRadialGradient(x,y,0,x,y,r*2.2);
+        grd.addColorStop(0, s.color.replace('hsl','hsla').replace(')',',0.42)'));
+        grd.addColorStop(1, s.color.replace('hsl','hsla').replace(')',',0)'));
+        ctx.fillStyle = grd;
+        ctx.beginPath(); ctx.arc(x,y,r*2.2,0,Math.PI*2); ctx.fill();
+
+        // body
+        ctx.fillStyle = s.color;
+        ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+
+        // specular
+        ctx.fillStyle = 'rgba(255,255,255,0.2)';
+        ctx.beginPath(); ctx.arc(x-r*.28,y-r*.28,r*.3,0,Math.PI*2); ctx.fill();
+
+        // label
+        ctx.fillStyle = '#fff';
+        ctx.font = `${Math.max(7, Math.floor(10*sc))}px monospace`;
+        ctx.textAlign = 'center';
+        ctx.fillText(s.name.substring(0,10), x, y - r - 5);
+        ctx.fillStyle = 'rgba(160,160,160,0.5)';
+        ctx.font = `${Math.max(6, Math.floor(8*sc))}px monospace`;
+        ctx.fillText(`#${s.mentions}`, x, y + r + 12);
+      });
+
+      // origin
+      ctx.fillStyle = `rgba(245,158,11,${0.5+0.3*Math.sin(t*0.02)})`;
+      ctx.beginPath(); ctx.arc(W/2,H/2,3.5,0,Math.PI*2); ctx.fill();
+
+      animRef.current = requestAnimationFrame(draw);
+    };
+
+    draw();
+    return () => cancelAnimationFrame(animRef.current);
+  }, []);
+
+  return <canvas ref={ref}
+    width={window.innerWidth > 860 ? window.innerWidth-240 : window.innerWidth}
+    height={window.innerHeight-158}
+    style={{ display:'block', background:'#08000f' }}
+  />;
+}
+
+// ── SPHERE LIST ──────────────────────────────────────────────
+function SphereList({ kernel }) {
+  const list = Object.values(kernel.spheres).sort((a,b)=>b.mentions-a.mentions);
+  return (
+    <div style={{ padding:10, overflowY:'auto', height:'100%', background:'#08000f' }}>
+      <div style={{ color:'#a78bfa', fontSize:10, letterSpacing:2, marginBottom:10 }}>SPHERES · {list.length}</div>
+      {list.map(s => (
+        <div key={s.name} style={{ padding:'6px 8px', marginBottom:4, background:'#0a0a18', borderLeft:`3px solid ${s.color}`, borderRadius:3 }}>
+          <div style={{ display:'flex', justifyContent:'space-between' }}>
+            <span style={{ color:s.color, fontSize:12 }}>{s.name}</span>
+            <span style={{ color:'#555', fontSize:10 }}>#{s.mentions}</span>
+          </div>
+          <div style={{ fontSize:9, color:'#34d399', marginTop:2 }}>
+            friends: {Object.keys(s.friends).length} · born: {s.born}
+          </div>
+          <div style={{ marginTop:4, height:2, background:'rgba(255,255,255,0.05)', borderRadius:1 }}>
+            <div style={{ height:'100%', width:`${Math.min(s.mentions/8*100,100)}%`, background:s.color, borderRadius:1, opacity:0.5 }}/>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ── LEDGER ───────────────────────────────────────────────────
+function LedgerView({ ledger }) {
+  const ref = useRef(null);
+  useEffect(() => { if (ref.current) ref.current.scrollTop = ref.current.scrollHeight; }, [ledger.length]);
+  return (
+    <div ref={ref} style={{ padding:10, overflowY:'auto', height:'100%', background:'#08000f' }}>
+      {ledger.slice(-60).map((e,i) => (
+        <div key={i} style={{ padding:'5px 8px', marginBottom:3, background:'#0a0a18', borderLeft:'2px solid #a78bfa33', borderRadius:'0 3px 3px 0' }}>
+          <div style={{ color:'#a78bfa', fontSize:9 }}>#{e.tick}</div>
+          <div style={{ color:'#aaa', fontSize:10 }}>{e.text.substring(0,70)}{e.text.length>70?'…':''}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ── SAVE/LOAD ────────────────────────────────────────────────
+function SaveLoad({ kernel, onLoad }) {
+  const [open, setOpen] = useState(false);
+  const [txt, setTxt] = useState('');
+
+  const doExport = () => {
+    const out = JSON.stringify({ tick:kernel.tick, G:kernel.G, damping:kernel.damping, spheres:kernel.spheres }, null, 2);
+    setTxt(out); setOpen(true);
+  };
+  const doLoad = () => {
+    try { onLoad(makeKernel(JSON.parse(txt))); setOpen(false); } catch(e) { alert('bad json'); }
+  };
+
+  return (
+    <div style={{ padding:8, borderTop:'1px solid #180a28' }}>
+      <div style={{ display:'flex', gap:6, marginBottom:6 }}>
+        <button onClick={doExport} style={{ flex:1, background:'#0d0020', border:'1px solid #a78bfa33', color:'#a78bfa', padding:5, fontSize:10, cursor:'pointer', borderRadius:3 }}>EXPORT</button>
+        <button onClick={()=>{ setTxt(''); setOpen(o=>!o); }} style={{ flex:1, background:'#000d08', border:'1px solid #34d39933', color:'#34d399', padding:5, fontSize:10, cursor:'pointer', borderRadius:3 }}>IMPORT</button>
+      </div>
+      {open && <>
+        <textarea value={txt} onChange={e=>setTxt(e.target.value)} rows={6}
+          style={{ width:'100%', background:'#05000f', border:'1px solid #2a1a3e', color:'#666', padding:4, fontSize:8, resize:'vertical', borderRadius:3 }}/>
+        <div style={{ display:'flex', gap:4, marginTop:4 }}>
+          <button onClick={()=>{ navigator.clipboard?.writeText(txt); }} style={{ flex:1, background:'#0d0020', border:'1px solid #a78bfa33', color:'#a78bfa', padding:4, fontSize:9, cursor:'pointer', borderRadius:3 }}>COPY</button>
+          <button onClick={doLoad} style={{ flex:1, background:'#003318', border:'1px solid #34d39933', color:'#34d399', padding:4, fontSize:9, cursor:'pointer', borderRadius:3 }}>LOAD</button>
+        </div>
+      </>}
+    </div>
+  );
+}
+
+// ── APP ──────────────────────────────────────────────────────
+export default function App() {
+  const [kernel, setKernel] = useState(() => makeKernel());
+  const [input, setInput] = useState('');
+  const [ledger, setLedger] = useState([]);
+  const [tab, setTab] = useState('live');
+
+  // paste your JSON state here to preload
+  const PRELOAD = {"tick":5,"G":0.12,"damping":0.92,"spheres":{"root":{"mentions":1,"pos":[8,-9,5],"vel":[0,0,0],"friends":{"seed":1},"born":1,"lastTick":1,"color":"hsl(2,70%,60%)"},"seed":{"mentions":1,"pos":[9,-10,5],"vel":[0,0,0],"friends":{"root":1},"born":2,"lastTick":2,"color":"hsl(57,70%,60%)"},"grow":{"mentions":1,"pos":[0,0,0],"vel":[0,0,0],"friends":{},"born":3,"lastTick":3,"color":"hsl(267,70%,60%)"},"light":{"mentions":1,"pos":[1,1,0],"vel":[0,0,0],"friends":{},"born":4,"lastTick":4,"color":"hsl(206,70%,60%)"},"seed.ds2.v2":{"mentions":1,"pos":[-1,-1,0],"vel":[0,0,0],"friends":{},"born":5,"lastTick":5,"color":"hsl(164,70%,60%)"}}};
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('sphera_kernel') || 'null');
+      if (saved) setKernel(makeKernel(saved));
+      else setKernel(makeKernel(PRELOAD));
+    } catch(e) { setKernel(makeKernel(PRELOAD)); }
+  }, []);
+
+  const send = useCallback(() => {
+    const text = input.trim(); if (!text) return;
+    setInput('');
+    setKernel(k => {
+      const next = tickKernel(k, text);
+      try { localStorage.setItem('sphera_kernel', JSON.stringify({ tick:next.tick, G:next.G, damping:next.damping, spheres:next.spheres })); } catch(e){}
+      return next;
+    });
+    setLedger(l => [...l, { tick: kernel.tick+1, text }]);
+  }, [input, kernel.tick]);
+
+  const handleLoad = useCallback(k => {
+    setKernel(k); setLedger([]);
+  }, []);
+
+  const tabs = ['live','spheres','ledger'];
+  const sphCount = Object.keys(kernel.spheres).length;
+
+  return (
+    <div style={{ height:'100vh', display:'flex', flexDirection:'column', background:'#08000f', color:'#ccc', fontFamily:'monospace' }}>
+
+      {/* HEADER */}
+      <div style={{ display:'flex', alignItems:'center', padding:'6px 14px', borderBottom:'1px solid #180a28', flexShrink:0 }}>
+        <span style={{ fontSize:16, marginRight:8 }}>🦑</span>
+        <span style={{ background:'linear-gradient(90deg,#a78bfa,#34d399)', WebkitBackgroundClip:'text', WebkitTextFillColor:'transparent', fontWeight:'bold', fontSize:13, letterSpacing:1 }}>
+          球核 SPHERA
+        </span>
+        <div style={{ marginLeft:18, display:'flex', gap:2 }}>
+          {tabs.map(t => (
+            <button key={t} onClick={()=>setTab(t)} style={{
+              background: tab===t?'#180a28':'transparent',
+              border:`1px solid ${tab===t?'#4c1d9544':'transparent'}`,
+              borderRadius:3, padding:'3px 9px',
+              color:tab===t?'#a78bfa':'#333',
+              fontSize:9, cursor:'pointer', letterSpacing:1
+            }}>{t}</button>
+          ))}
+        </div>
+        <div style={{ marginLeft:'auto', display:'flex', gap:14, fontSize:9, color:'#333' }}>
+          <span style={{ color:'#a78bfa' }}>t:{kernel.tick}</span>
+          <span style={{ color:'#34d399' }}>∅:{sphCount}</span>
+          <span>G:{kernel.G}</span>
+        </div>
+      </div>
+
+      {/* BODY */}
+      <div style={{ flex:1, display:'flex', overflow:'hidden' }}>
+        <div style={{ flex:1, overflow:'hidden' }}>
+          {tab==='live'    && <SpheraCanvas kernel={kernel}/>}
+          {tab==='spheres' && <SphereList kernel={kernel}/>}
+          {tab==='ledger'  && <LedgerView ledger={ledger}/>}
+        </div>
+
+        {/* SIDEBAR */}
+        <div style={{ width:220, borderLeft:'1px solid #180a28', display:'flex', flexDirection:'column', background:'#08000f', flexShrink:0 }}>
+          <div style={{ flex:1, padding:8, overflowY:'auto' }}>
+            <div style={{ fontSize:8, color:'#222', letterSpacing:2, marginBottom:6 }}>RECENT</div>
+            {ledger.slice(-16).reverse().map((e,i)=>(
+              <div key={i} style={{ fontSize:9, color:'#444', marginBottom:3, lineHeight:1.6, borderBottom:'1px solid #0a0a0a', paddingBottom:3 }}>
+                <span style={{ color:'#a78bfa44' }}>#{e.tick} </span>{e.text.substring(0,36)}{e.text.length>36?'…':''}
+              </div>
+            ))}
+          </div>
+          <SaveLoad kernel={kernel} onLoad={handleLoad}/>
+        </div>
+      </div>
+
+      {/* INPUT */}
+      <div style={{ borderTop:'1px solid #180a28', padding:'9px 14px', display:'flex', gap:8, flexShrink:0 }}>
+        <input
+          value={input} onChange={e=>setInput(e.target.value)}
+          onKeyDown={e=>e.key==='Enter'&&send()}
+          placeholder="feed the spheres..."
+          style={{ flex:1, background:'#0a0a18', border:'1px solid #2a1a3e', borderRadius:3, padding:'7px 11px', color:'#ccc', outline:'none', fontSize:12, fontFamily:'monospace' }}
+        />
+        <button onClick={send} style={{ background:'#2a0a4e', border:'1px solid #4c1d9555', borderRadius:3, padding:'7px 16px', color:'#c4b5fd', cursor:'pointer', fontSize:11 }}>
+          TICK
+        </button>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/><title>SQUIDVM // CELESTIAL</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{width:100%;height:100%;overflow:hidden;background:#030008;font-family:'Courier New',monospace;}
+canvas{position:fixed;top:0;left:0;}
+#ui-layer{position:fixed;inset:0;pointer-events:none;z-index:10;}
+#status{position:fixed;top:14px;left:16px;font-size:9px;color:rgba(180,140,255,0.4);letter-spacing:2px;}
+#log{position:fixed;bottom:60px;left:18px;right:18px;max-height:200px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;}
+.ll{font-size:10px;line-height:1.6;white-space:pre;color:rgba(255,255,255,0.3);animation:fIn .2s ease;}
+.ll.cmd{color:rgba(180,140,255,0.8);}
+.ll.sys{color:rgba(100,210,255,0.6);}
+@keyframes fIn{from{opacity:0;transform:translateX(-5px);}to{opacity:1;transform:none;}}
+#bar{position:fixed;bottom:0;left:0;right:0;height:46px;background:rgba(5,2,10,0.95);border-top:1px solid rgba(180,140,255,0.1);display:flex;align-items:center;padding:0 16px;gap:10px;z-index:20;}
+#ps{font-size:11px;color:rgba(180,140,255,0.6);flex-shrink:0;}
+#ci{flex:1;background:transparent;border:none;outline:none;font-family:'Courier New',monospace;font-size:13px;color:#fff;caret-color:#b48cff;}
+#vizbar{position:fixed;bottom:46px;left:0;width:100%;height:2px;background:rgba(180,140,255,0.1);}
+</style>
+</head>
+<body>
+<canvas id="main"></canvas>
+<div id="vizbar"></div>
+<div id="ui-layer">
+    <div id="status">SYS.CORE // ECC_PHASE: 0 // GRAVITY: 0.55</div>
+    <div id="log"></div>
+</div>
+<div id="bar">
+    <span id="ps">SEED ▶</span>
+    <input id="ci" type="text" placeholder="ENTER ENTROPY..." autocomplete="off" spellcheck="false"/>
+</div>
+
+<script>
+// -- CORE ENGINE --
+const mc = document.getElementById('main'), mx = mc.getContext('2d');
+const logEl = document.getElementById('log'), ci = document.getElementById('ci');
+let AC = null, bodies = [], history = [], eccP = {x:0, y:0};
+
+const resize = () => { mc.width = window.innerWidth; mc.height = window.innerHeight; };
+window.addEventListener('resize', resize); resize();
+
+const hash256 = (d) => {
+    let h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    for (let i = 0; i < d.length; i++) h[i % 8] = (Math.imul(h[i % 8] ^ d.charCodeAt(i), 0x9e3779b9) >>> 0);
+    return h;
+};
+
+const eccStep = (P, s) => ({
+    x: (Math.imul(P.x ^ s[0], 0x9e3779b9) + P.y) >>> 0,
+    y: (Math.imul(P.y ^ s[1], 0x6c62272e) + P.x) >>> 0
+});
+
+const log = (msg, cls='') => {
+    const d = document.createElement('div'); d.className = `ll ${cls}`; d.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+    logEl.appendChild(d); if(logEl.childNodes.length > 10) logEl.removeChild(logEl.firstChild);
+};
+
+// -- PHYSICS & AUDIO --
+function initSystem(seed) {
+    const h = hash256(seed);
+    bodies = Array.from({length: 4}, (_, i) => ({
+        x: Math.cos(i * 1.6) * (100 + (h[i] % 100)),
+        y: Math.sin(i * 1.6) * (100 + (h[i] % 100)),
+        vx: -Math.sin(i * 1.6) * 0.45, vy: Math.cos(i * 1.6) * 0.45,
+        mass: 30 + (h[i] % 50), color: `hsla(${240 + (i*30)}, 70%, 70%, 1)`
+    }));
+    eccP = { x: h[0], y: h[1] };
+    history = [];
+}
+
+async function playCelestial(seed) {
+    if(!AC) AC = new (window.AudioContext||window.webkitAudioContext)();
+    const h = hash256(seed);
+    const dur = 3.5, sr = AC.sampleRate, buf = AC.createBuffer(2, sr * dur, sr);
+    const L = buf.getChannelData(0), R = buf.getChannelData(1);
+    
+    let simBodies = JSON.parse(JSON.stringify(bodies));
+    let simEcc = { ...eccP };
+    let phase = 0;
+
+    for (let i = 0; i < buf.length; i++) {
+        if (i % 150 === 0) {
+            // Step physics & ECC inside audio thread for sample-accurate glitch
+            simEcc = eccStep(simEcc, h);
+            const G = 0.6, DT = 0.4;
+            simBodies = simBodies.map((b1, idx) => {
+                let ax = 0, ay = 0;
+                simBodies.forEach((b2, j) => {
+                    if (idx === j) return;
+                    const dx = b2.x-b1.x, dy = b2.y-b1.y, d2 = dx*dx+dy*dy+1;
+                    const f = G * b2.mass / d2;
+                    ax += f * dx / Math.sqrt(d2); ay += f * dy / Math.sqrt(d2);
+                });
+                return {...b1, vx:b1.vx+ax*DT, vy:b1.vy+ay*DT, x:b1.x+b1.vx*DT, y:b1.y+b1.vy*DT};
+            });
+        }
+        
+        const avgR = simBodies.reduce((s,b)=>s+Math.sqrt(b.x**2+b.y**2),0)/4;
+        const glitch = (simEcc.x % 100) / 400; 
+        const freq = (80 + (avgR % 500)) * (1 + glitch);
+        phase += (2 * Math.PI * freq) / sr;
+        
+        const pan = Math.sin((simEcc.y % 1000) / 1000 * Math.PI * 2);
+        const sig = Math.sin(phase) * 0.15;
+        
+        L[i] = sig * (1 - pan); R[i] = sig * (1 + pan);
+    }
+
+    const src = AC.createBufferSource(); src.buffer = buf;
+    const g = AC.createGain(); g.gain.value = 0.6;
+    src.connect(g).connect(AC.destination); src.start();
+}
+
+// -- MAIN LOOP --
+function update() {
+    if(bodies.length) {
+        const G = 0.6, DT = 0.4;
+        bodies = bodies.map((b1, i) => {
+            let ax = 0, ay = 0;
+            bodies.forEach((b2, j) => {
+                if (i === j) return;
+                const dx = b2.x - b1.x, dy = b2.y - b1.y, d2 = dx*dx + dy*dy + 1;
+                const f = G * b2.mass / d2;
+                ax += f * dx / Math.sqrt(d2); ay += f * dy / Math.sqrt(d2);
+            });
+            return { ...b1, vx: b1.vx + ax * DT, vy: b1.vy + ay * DT, x: b1.x + b1.vx * DT, y: b1.y + b1.vy * DT };
+        });
+        history.push(JSON.parse(JSON.stringify(bodies)));
+        if(history.length > 120) history.shift();
+    }
+
+    mx.fillStyle = 'rgba(3,0,8,0.15)'; mx.fillRect(0,0,mc.width,mc.height);
+    const cx = mc.width/2, cy = mc.height/2;
+
+    // Draw Orbits
+    history.forEach((frame, fidx) => {
+        const alpha = fidx / history.length;
+        frame.forEach(b => {
+            mx.fillStyle = b.color.replace('1)', `${alpha * 0.4})`);
+            mx.beginPath(); mx.arc(cx + b.x, cy + b.y, 1.5, 0, Math.PI*2); mx.fill();
+        });
+    });
+
+    // Kernel
+    mx.shadowBlur = 15; mx.shadowColor = '#b48cff';
+    mx.fillStyle = '#fff'; mx.beginPath(); mx.arc(cx,cy,2,0,Math.PI*2); mx.fill();
+    mx.shadowBlur = 0;
+
+    requestAnimationFrame(update);
+}
+
+ci.addEventListener('keydown', (e) => {
+    if(e.key === 'Enter') {
+        const seed = ci.value; ci.value = '';
+        log(seed, 'cmd');
+        initSystem(seed);
+        playCelestial(seed);
+        log(`CORE::REINITIALIZED_WITH_ENTROPY_${seed.toUpperCase()}`, 'sys');
+        document.getElementById('status').textContent = `SYS.CORE // ECC_PHASE: ${eccP.x % 256} // GRAVITY: 0.6`;
+    }
+});
+
+update();
+log("SQUIDVM v3.0.4 - STANDBY...", "sys");
+log("AWAITING CELESTIAL SEED", "sys");
+</script>
+</body>
+</html>

@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>SPHERAI × RNW — Resonance Novel World</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Courier New', monospace;
+        }
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.7);
+            color: #0f0;
+            padding: 12px 20px;
+            border-radius: 8px;
+            pointer-events: none;
+            z-index: 10;
+            backdrop-filter: blur(4px);
+            border-left: 4px solid #ffaa00;
+            font-size: 14px;
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+        #stats {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.6);
+            color: #fff;
+            padding: 8px 15px;
+            border-radius: 6px;
+            font-family: monospace;
+            font-size: 12px;
+            pointer-events: none;
+            z-index: 10;
+        }
+        #controls {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.6);
+            color: #ccc;
+            padding: 8px 15px;
+            border-radius: 6px;
+            font-size: 12px;
+            text-align: right;
+            pointer-events: none;
+            font-family: monospace;
+        }
+        #honk-btn {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #ff5500;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 20px;
+            font-weight: bold;
+            border-radius: 60px;
+            cursor: pointer;
+            z-index: 20;
+            font-family: monospace;
+            box-shadow: 0 0 15px rgba(255,85,0,0.5);
+            transition: 0.1s linear;
+        }
+        #honk-btn:active {
+            transform: translateX(-50%) scale(0.96);
+            background: #ff3300;
+        }
+        @keyframes pulse {
+            0% { text-shadow: 0 0 0 #ffaa00; }
+            100% { text-shadow: 0 0 12px #ffaa00; }
+        }
+        .honk-flash {
+            animation: pulse 0.2s ease-out;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">
+        🪿 SPHERAI × RNW | <span id="state-label">BLIND GOOSE</span> | Gravity: <span id="gravity-val">1.0</span>
+    </div>
+    <div id="stats">
+        🧬 Shell weights: <span id="shell-weights">Fire ▰▰▰▰▰▰▰▰▰</span>
+    </div>
+    <div id="controls">
+        🎮 Mouse drag to orbit | Scroll zoom | SPACE / button = HONK
+    </div>
+    <button id="honk-btn">🪿 HONK (Space)</button>
+
+    <!-- Import Three.js core and add-ons -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+        // --- setup scene, camera, renderers ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x050b1a);
+        scene.fog = new THREE.FogExp2(0x050b1a, 0.008);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(12, 6, 14);
+        camera.lookAt(0, 0, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true; // shadows for goose
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.body.appendChild(renderer.domElement);
+
+        // CSS2 renderer for text labels
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.left = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        document.body.appendChild(labelRenderer.domElement);
+
+        // --- controls (orbit for easy viewing) ---
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.autoRotate = false;
+        controls.enableZoom = true;
+        controls.zoomSpeed = 1.2;
+        controls.rotateSpeed = 1.0;
+        controls.target.set(0, 1, 0);
+
+        // --- lighting ---
+        // Ambient
+        const ambientLight = new THREE.AmbientLight(0x222222);
+        scene.add(ambientLight);
+        // Main directional light
+        const mainLight = new THREE.DirectionalLight(0xffeedd, 1.2);
+        mainLight.position.set(5, 10, 7);
+        mainLight.castShadow = true;
+        mainLight.receiveShadow = false;
+        scene.add(mainLight);
+        // Fill light from below
+        const fillLight = new THREE.PointLight(0x4466cc, 0.4);
+        fillLight.position.set(0, -3, 0);
+        scene.add(fillLight);
+        // Back rim light
+        const rimLight = new THREE.PointLight(0xffaa66, 0.5);
+        rimLight.position.set(-3, 2, -5);
+        scene.add(rimLight);
+        // Pulsing core light (origin)
+        const coreLight = new THREE.PointLight(0xff6600, 1.2, 20);
+        coreLight.position.set(0, 0, 0);
+        scene.add(coreLight);
+
+        // --- starfield background effect (simple particles) ---
+        const starGeometry = new THREE.BufferGeometry();
+        const starCount = 1200;
+        const starPositions = new Float32Array(starCount * 3);
+        for (let i = 0; i < starCount; i++) {
+            starPositions[i*3] = (Math.random() - 0.5) * 200;
+            starPositions[i*3+1] = (Math.random() - 0.5) * 100;
+            starPositions[i*3+2] = (Math.random() - 0.5) * 80 - 40;
+        }
+        starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+        const starMaterial = new THREE.PointsMaterial({ color: 0xffffff, size: 0.08, transparent: true, opacity: 0.6 });
+        const stars = new THREE.Points(starGeometry, starMaterial);
+        scene.add(stars);
+
+        // --- SHELL DEFINITIONS (L0..L7) ---
+        const shells = [
+            { index: 0, name: 'FIRE', hue: 0xff3300, radius: 2.4, color: 0xff5533, shape: 'diamond' },
+            { index: 1, name: 'MAGMA', hue: 0xff6600, radius: 3.6, color: 0xdd4422, shape: 'cube' },
+            { index: 2, name: 'EARTH', hue: 0xcc8844, radius: 4.9, color: 0xbb8844, shape: 'box' },
+            { index: 3, name: 'WOOD', hue: 0x66aa44, radius: 6.2, color: 0x6aab5a, shape: 'parallelogram' },
+            { index: 4, name: 'WATER', hue: 0x3388ff, radius: 7.5, color: 0x3a86ff, shape: 'sphere' },
+            { index: 5, name: 'AIR', hue: 0x88ccff, radius: 8.8, color: 0x7bc5ff, shape: 'cross' },
+            { index: 6, name: 'AETHER', hue: 0xaa66ff, radius: 10.2, color: 0xaa66ff, shape: 'bubble' },
+            { index: 7, name: 'VOID', hue: 0x663399, radius: 11.6, color: 0x5a2e8a, shape: 'hollow' }
+        ];
+
+        // Store particle groups and ring objects
+        const shellRings = [];
+        const particleGroups = [];
+        const shellLabels = [];
+
+        // Helper: create a simple CSS2D label
+        function makeLabel(text, color) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            div.style.color = color;
+            div.style.fontSize = '18px';
+            div.style.fontWeight = 'bold';
+            div.style.textShadow = '0 0 6px black';
+            div.style.fontFamily = 'monospace';
+            div.style.background = 'rgba(0,0,0,0.5)';
+            div.style.padding = '2px 8px';
+            div.style.borderRadius = '20px';
+            div.style.borderLeft = `3px solid ${color}`;
+            return new CSS2DObject(div);
+        }
+
+        // Create torus rings for each shell
+        shells.forEach((shell, idx) => {
+            const ringGeo = new THREE.TorusGeometry(shell.radius, 0.08, 64, 200);
+            const ringMat = new THREE.MeshStandardMaterial({ color: shell.color, emissive: shell.color, emissiveIntensity: 0.2 });
+            const ring = new THREE.Mesh(ringGeo, ringMat);
+            ring.rotation.x = Math.PI / 2;
+            scene.add(ring);
+            shellRings.push(ring);
+
+            // Label floating above ring
+            const label = makeLabel(shell.name, '#' + shell.color.toString(16));
+            label.position.set(0, shell.radius + 0.5, 0);
+            scene.add(label);
+            shellLabels.push(label);
+        });
+
+        // --- PARTICLES: each shell gets a cloud of floating meshes ---
+        function createParticle(shape, color, size = 0.25) {
+            let geometry;
+            switch(shape) {
+                case 'diamond': geometry = new THREE.ConeGeometry(size, size*1.2, 4); break;
+                case 'cube': geometry = new THREE.BoxGeometry(size, size, size); break;
+                case 'box': geometry = new THREE.BoxGeometry(size*1.2, size*0.9, size*0.9); break;
+                case 'parallelogram': geometry = new THREE.BoxGeometry(size*1.3, size, size*0.7); break;
+                case 'sphere': geometry = new THREE.SphereGeometry(size, 16, 16); break;
+                case 'cross': 
+                    const group = new THREE.Group();
+                    const bar1 = new THREE.Mesh(new THREE.BoxGeometry(size*1.6, size*0.2, size*0.2), new THREE.MeshStandardMaterial({ color }));
+                    const bar2 = new THREE.Mesh(new THREE.BoxGeometry(size*0.2, size*1.6, size*0.2), new THREE.MeshStandardMaterial({ color }));
+                    group.add(bar1, bar2);
+                    return group;
+                case 'bubble': 
+                    const bubbleGroup = new THREE.Group();
+                    const coreMesh = new THREE.Mesh(new THREE.SphereGeometry(size*0.5, 16, 16), new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0x220066 }));
+                    const bubbleOuter = new THREE.Mesh(new THREE.SphereGeometry(size*0.9, 24, 24), new THREE.MeshStandardMaterial({ color: 0x88aaff, transparent: true, opacity: 0.3 }));
+                    bubbleGroup.add(coreMesh, bubbleOuter);
+                    return bubbleGroup;
+                default: geometry = new THREE.SphereGeometry(size, 8, 8);
+            }
+            if (geometry) return new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.15 }));
+            return new THREE.Mesh(new THREE.SphereGeometry(size, 8, 8), new THREE.MeshStandardMaterial({ color }));
+        }
+
+        // Generate particles for each shell ring
+        shells.forEach((shell, idx) => {
+            const count = 32 + idx * 4;
+            const group = new THREE.Group();
+            for (let i = 0; i < count; i++) {
+                // random angle and vertical offset
+                const angle = (i / count) * Math.PI * 2;
+                const yOffset = Math.sin(angle * 3) * 0.5;
+                const rad = shell.radius + (Math.random() - 0.5) * 0.6;
+                const x = Math.cos(angle) * rad;
+                const z = Math.sin(angle) * rad;
+                const y = yOffset + (Math.random() - 0.5) * 0.8;
+                
+                let particleMesh;
+                if (shell.shape === 'cross') {
+                    particleMesh = createParticle('cross', shell.color, 0.22);
+                } else if (shell.shape === 'bubble') {
+                    particleMesh = createParticle('bubble', shell.color, 0.28);
+                } else {
+                    particleMesh = createParticle(shell.shape, shell.color, 0.2 + idx*0.02);
+                }
+                particleMesh.position.set(x, y, z);
+                group.add(particleMesh);
+            }
+            scene.add(group);
+            particleGroups.push(group);
+        });
+
+        // Additional Aether specific large bubbles (floating)
+        const aetherBubbles = [];
+        for (let i = 0; i < 18; i++) {
+            const bubbleGroup = createParticle('bubble', 0xaa88ff, 0.45);
+            const angle = Math.random() * Math.PI * 2;
+            const rad = 9 + Math.random() * 2.5;
+            bubbleGroup.position.x = Math.cos(angle) * rad;
+            bubbleGroup.position.z = Math.sin(angle) * rad;
+            bubbleGroup.position.y = (Math.random() - 0.5) * 2.5;
+            scene.add(bubbleGroup);
+            aetherBubbles.push(bubbleGroup);
+        }
+
+        // --- THE GOOSE (blocky charming mesh) ---
+        const gooseGroup = new THREE.Group();
+        // Body (rounded cube)
+        const bodyGeo = new THREE.BoxGeometry(0.9, 0.8, 1.2);
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0xddcc88, roughness: 0.4, metalness: 0.1 });
+        const body = new THREE.Mesh(bodyGeo, bodyMat);
+        body.castShadow = true;
+        body.receiveShadow = false;
+        body.position.y = 0;
+        gooseGroup.add(body);
+        // Neck & head
+        const neckGeo = new THREE.CylinderGeometry(0.35, 0.45, 0.6);
+        const neck = new THREE.Mesh(neckGeo, bodyMat);
+        neck.position.set(0, 0.55, 0.4);
+        gooseGroup.add(neck);
+        const headGeo = new THREE.SphereGeometry(0.48, 24, 24);
+        const head = new THREE.Mesh(headGeo, bodyMat);
+        head.position.set(0, 0.95, 0.65);
+        gooseGroup.add(head);
+        // Beak (orange)
+        const beakGeo = new THREE.ConeGeometry(0.28, 0.45, 8);
+        const beakMat = new THREE.MeshStandardMaterial({ color: 0xff8844 });
+        const beak = new THREE.Mesh(beakGeo, beakMat);
+        beak.position.set(0, 0.92, 1.02);
+        beak.rotation.x = 0.2;
+        gooseGroup.add(beak);
+        // Eyes
+        const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+        const pupilMat = new THREE.MeshStandardMaterial({ color: 0x000000 });
+        const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.12, 24, 24), eyeMat);
+        leftEye.position.set(-0.22, 1.08, 0.92);
+        gooseGroup.add(leftEye);
+        const rightEye = new THREE.Mesh(new THREE.SphereGeometry(0.12, 24, 24), eyeMat);
+        rightEye.position.set(0.22, 1.08, 0.92);
+        gooseGroup.add(rightEye);
+        const leftPupil = new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 16), pupilMat);
+        leftPupil.position.set(-0.22, 1.06, 1.02);
+        gooseGroup.add(leftPupil);
+        const rightPupil = new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 16), pupilMat);
+        rightPupil.position.set(0.22, 1.06, 1.02);
+        gooseGroup.add(rightPupil);
+        // Wings (simple slabs)
+        const wingMat = new THREE.MeshStandardMaterial({ color: 0xccaa77 });
+        const leftWing = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.2, 0.4), wingMat);
+        leftWing.position.set(-0.68, 0.2, 0);
+        gooseGroup.add(leftWing);
+        const rightWing = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.2, 0.4), wingMat);
+        rightWing.position.set(0.68, 0.2, 0);
+        gooseGroup.add(rightWing);
+        
+        gooseGroup.position.set(0, 0.2, 0);
+        gooseGroup.castShadow = true;
+        scene.add(gooseGroup);
+
+        // --- Pulsing origin flame (egg at center) ---
+        const eggGlow = new THREE.Mesh(
+            new THREE.SphereGeometry(0.65, 32, 32),
+            new THREE.MeshStandardMaterial({ color: 0xff6600, emissive: 0xff4400, emissiveIntensity: 0.8, transparent: true })
+        );
+        scene.add(eggGlow);
+        
+        // --- Gravity & state simulation ---
+        let gravity = 1.0;
+        let state = "blind";
+        const stateEl = document.getElementById('state-label');
+        const gravityEl = document.getElementById('gravity-val');
+        const weightsSpan = document.getElementById('shell-weights');
+        
+        // Shell weight vector (simulated)
+        let shellWeights = [0.4, 0.2, 0.1, 0.05, 0.05, 0.05, 0.05, 0.05];
+        function normalizeWeights() {
+            const sum = shellWeights.reduce((a,b)=>a+b,0);
+            if(sum>0) shellWeights = shellWeights.map(w=>w/sum);
+        }
+        
+        // Update visual shell ring emissive based on weights
+        function updateShellVisuals() {
+            shells.forEach((shell, idx) => {
+                const intensity = 0.15 + shellWeights[idx] * 0.8;
+                if(shellRings[idx]) {
+                    shellRings[idx].material.emissiveIntensity = intensity;
+                }
+            });
+            // display weights as simple bar
+            const names = ['F','M','E','W','A','R','V','O'];
+            const bar = shellWeights.map(w => '▰'.repeat(Math.floor(w*10)) + '▱'.repeat(10-Math.floor(w*10))).join(' ');
+            weightsSpan.innerText = bar;
+        }
+        
+        function updateState() {
+            if (gravity >= 10) state = "CONDUCTOR";
+            else if (gravity >= 6) state = "HATCHED";
+            else if (gravity >= 4) state = "THAWED";
+            else if (gravity >= 2.5) state = "SIGHTED";
+            else state = "BLIND";
+            stateEl.innerText = state;
+            gravityEl.innerText = gravity.toFixed(1);
+            
+            // effect: core light intensity based on gravity
+            coreLight.intensity = 0.8 + Math.min(1.5, gravity/10);
+            // goose scale pulse based on gravity (subtle)
+            const scale = 1 + Math.min(0.2, gravity/30);
+            gooseGroup.scale.set(scale, scale, scale);
+        }
+        
+        // HONK system
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        let audioEnabled = false;
+        
+        function playHonk() {
+            if (!audioEnabled) {
+                audioCtx.resume();
+                audioEnabled = true;
+            }
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            // frequency derived from gravity
+            const freq = 220 + (gravity * 12);
+            osc.frequency.value = freq;
+            gain.gain.value = 0.25;
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.8);
+            osc.start();
+            osc.stop(now + 0.6);
+            
+            // Visual ripple (shader-like effect on rings)
+            shellRings.forEach((ring, i) => {
+                ring.material.emissiveIntensity += 0.4;
+                setTimeout(() => { if(ring.material) ring.material.emissiveIntensity = Math.max(0.1, ring.material.emissiveIntensity - 0.4); }, 200);
+            });
+            // Flash core light
+            coreLight.intensity = 2.2;
+            setTimeout(() => { coreLight.intensity = 0.8 + Math.min(1.5, gravity/10); }, 250);
+            
+            // Increase gravity and shift shell weights slightly
+            gravity = Math.min(30, gravity + 0.45);
+            // shift weights toward Fire (index0) and Void (index7) on honk
+            shellWeights[0] += 0.05;
+            shellWeights[7] += 0.03;
+            for(let i=1; i<7; i++) shellWeights[i] -= 0.01;
+            normalizeWeights();
+            updateShellVisuals();
+            updateState();
+            
+            // goose honk animation: beak scale
+            beak.scale.set(1.3, 0.8, 1.2);
+            setTimeout(() => { beak.scale.set(1,1,1); }, 150);
+            
+            // extra: float the goose a bit
+            gooseGroup.position.y = 0.25;
+            setTimeout(() => { gooseGroup.position.y = 0.2; }, 200);
+            
+            // Button flash
+            const btn = document.getElementById('honk-btn');
+            btn.classList.add('honk-flash');
+            setTimeout(() => btn.classList.remove('honk-flash'), 200);
+        }
+        
+        // bind honk to button and spacebar
+        document.getElementById('honk-btn').addEventListener('click', () => playHonk());
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                playHonk();
+            }
+        });
+        
+        // --- Kerplunk rod simulation (simple visual line on click+drag?) not full but adds flair ---
+        // Instead we add an interactive ray from goose to mouse? Overkill for demo, but add a visual "rod" that fires on 'R' key
+        let rodLine = null;
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'KeyR') {
+                // fire a kerplunk rod from goose outward in random direction
+                if (rodLine) scene.remove(rodLine);
+                const dir = new THREE.Vector3(Math.sin(Date.now() * 0.003), (Math.random() - 0.5)*0.8, Math.cos(Date.now() * 0.003)).normalize();
+                const start = gooseGroup.position.clone();
+                const end = start.clone().add(dir.multiplyScalar(13));
+                const points = [start, end];
+                const geometry = new THREE.BufferGeometry().setFromPoints(points);
+                const material = new THREE.LineBasicMaterial({ color: 0xffaa55, linewidth: 2 }); // linewidth not supported everywhere, but glow
+                rodLine = new THREE.Line(geometry, material);
+                scene.add(rodLine);
+                // flash shells intersected (simulate)
+                shellRings.forEach((ring, idx) => {
+                    ring.material.emissiveIntensity += 0.6;
+                    setTimeout(() => { if(ring.material) ring.material.emissiveIntensity = Math.max(0.1, ring.material.emissiveIntensity - 0.6); }, 300);
+                });
+                setTimeout(() => { if(rodLine) scene.remove(rodLine); rodLine = null; }, 500);
+            }
+        });
+        
+        // --- Animation loop: rotate particles slightly, animate aether bubbles, orbit stars ---
+        let time = 0;
+        function animate() {
+            requestAnimationFrame(animate);
+            time += 0.012;
+            
+            // Rotate shell rings slowly
+            shellRings.forEach((ring, i) => {
+                ring.rotation.z += 0.002;
+            });
+            
+            // Animate particles: gentle bobbing
+            particleGroups.forEach((group, idx) => {
+                group.children.forEach((child, ci) => {
+                    child.position.y += Math.sin(time * 1.5 + idx + ci) * 0.002;
+                });
+            });
+            
+            // Animate aether bubbles drift
+            aetherBubbles.forEach((bubble, i) => {
+                bubble.position.x += Math.sin(time * 0.7 + i) * 0.002;
+                bubble.position.z += Math.cos(time * 0.5 + i) * 0.002;
+            });
+            
+            // Stars rotate slowly
+            stars.rotation.y += 0.0005;
+            stars.rotation.x += 0.0003;
+            
+            // Floating label positions (follow radius)
+            shells.forEach((shell, idx) => {
+                if (shellLabels[idx]) {
+                    const angle = time * 0.2;
+                    shellLabels[idx].position.x = Math.cos(angle + idx) * 0.4;
+                    shellLabels[idx].position.z = Math.sin(angle + idx) * 0.4;
+                }
+            });
+            
+            // Pulsing egg
+            const glowScale = 1 + Math.sin(time * 8) * 0.05;
+            eggGlow.scale.set(glowScale, glowScale, glowScale);
+            
+            // Update controls and render
+            controls.update(); // only if autoRotate false
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+        }
+        
+        // initialize weights display
+        updateShellVisuals();
+        updateState();
+        
+        // add a few floating "conductor hat" particles (just for style)
+        const hatGroup = new THREE.Group();
+        const hatBase = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 0.15, 8), new THREE.MeshStandardMaterial({ color: 0xcc8844 }));
+        const hatTop = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.35, 0.2, 8), new THREE.MeshStandardMaterial({ color: 0xaa6644 }));
+        hatTop.position.y = 0.18;
+        hatGroup.add(hatBase, hatTop);
+        hatGroup.position.set(2.2, 1.8, 1.5);
+        scene.add(hatGroup);
+        
+        // animate hat drift
+        function driftHat() {
+            hatGroup.position.x = 3.2 + Math.sin(Date.now() * 0.0008) * 1.2;
+            hatGroup.position.z = 2.5 + Math.cos(Date.now() * 0.0006) * 1.5;
+            hatGroup.position.y = 1.2 + Math.sin(Date.now() * 0.0012) * 0.5;
+            requestAnimationFrame(driftHat);
+        }
+        driftHat();
+        
+        // Start simulation
+        animate();
+        
+        // small console hint
+        console.log("🪿 SPHERAI × RNW — Honk (Space/R) to increase gravity, fire Kerplunk rod with R key");
+    </script>
+</body>
+</html>

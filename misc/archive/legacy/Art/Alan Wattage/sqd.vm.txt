@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>✦ SQUIDVM v0.9 ✦ MEMETIC CRYSTAL 3BODY UNFOLD ✦</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Bungee+Shade&family=Bungee&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root {
+  --hot-pink: #ff006e; --electric-blue: #3a86ff; --acid-green: #ccff00;
+  --deep-purple: #6a0dad; --napster-orange: #ff6b00; --crystal: #aa80ff;
+  --myspace-bg: #0a0010; --star-white: #ffffcc; --teal: #00ffcc; --blood: #ff0033;
+}
+* { box-sizing:border-box; margin:0; padding:0; }
+body {
+  background: var(--myspace-bg);
+  font-family: 'VT323', monospace;
+  overflow: hidden;
+  width: 100vw; height: 100vh;
+  cursor: crosshair;
+}
+body::before {
+  content:''; position:fixed; inset:0; z-index:999; pointer-events:none;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.1) 2px, rgba(0,0,0,0.1) 4px);
+}
+
+/* MARQUEE v0.9 */
+#marquee-wrap {
+  position:fixed; top:0; left:0; right:0; z-index:300;
+  background: linear-gradient(90deg, #ff006e, #6a0dad, #3a86ff, #ff6b00, #ccff00, #aa80ff, #ff006e);
+  background-size: 600%; animation: gradshift 2.8s linear infinite;
+  padding: 4px 0; border-bottom: 3px solid #fff; overflow:hidden; white-space:nowrap;
+}
+@keyframes gradshift { 0%{background-position:0%} 100%{background-position:600%} }
+#marquee-inner {
+  display:inline-block; animation: marquee 14s linear infinite;
+  font-family:'VT323',monospace; font-size:17px; color:#fff;
+  text-shadow: 0 0 10px #fff, 0 0 20px var(--hot-pink);
+  letter-spacing:3px;
+}
+@keyframes marquee { 0%{transform:translateX(100vw)} 100%{transform:translateX(-100%)} }
+
+/* TOOLBAR */
+#napster-bar {
+  position:fixed; top:28px; left:0; right:0; z-index:290; height:52px;
+  background: rgba(10,0,16,0.98); border-bottom: 3px solid var(--hot-pink);
+  display:flex; align-items:center; gap:6px; padding:0 14px;
+}
+.nap-logo {
+  font-family:'Bungee',sans-serif; font-size:22px;
+  background: linear-gradient(90deg, var(--hot-pink), var(--crystal));
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+  letter-spacing:3px;
+}
+.nap-btn {
+  font-family:'VT323',monospace; font-size:16px; padding:6px 12px;
+  background:transparent; border:1px solid transparent; color:var(--acid-green);
+  cursor:pointer; transition:all .15s; letter-spacing:1px;
+}
+.nap-btn:hover { border-color:var(--acid-green); background:rgba(204,255,0,0.12); text-shadow:0 0 10px var(--acid-green); }
+.nap-btn.hot { color:var(--hot-pink); }
+.nap-btn.crystal { color:var(--crystal); }
+#status-pills { margin-left:auto; display:flex; gap:10px; }
+
+/* PANELS */
+#tom-panel, #ledger-panel {
+  position:fixed; top:90px; bottom:190px; width:210px; z-index:160;
+  overflow-y:auto; background:rgba(10,0,20,0.94); border:2px solid;
+  padding:12px; box-shadow:0 0 20px var(--hot-pink);
+}
+#tom-panel { left:14px; border-color:var(--hot-pink); }
+#ledger-panel { right:14px; border-color:var(--electric-blue); }
+
+/* NEON TITLE v0.9 */
+#neon-title {
+  position:fixed; top:92px; left:50%; transform:translateX(-50%);
+  z-index:170; text-align:center; pointer-events:none;
+  animation:floattitle 3.5s ease-in-out infinite;
+}
+#neon-title h1 {
+  font-family:'Bungee',sans-serif; font-size:32px; color:#fff;
+  text-shadow:0 0 12px var(--hot-pink), 0 0 30px var(--crystal), 0 0 60px var(--deep-purple);
+  letter-spacing:4px;
+}
+
+/* OUTPUT + SUGGEST + INPUT */
+#output-wrap {
+  position:fixed; bottom:58px; left:240px; right:240px; height:118px;
+  background:rgba(0,0,12,0.95); border:2px solid var(--hot-pink);
+  padding:8px; overflow-y:auto; z-index:150;
+}
+#suggest-bar {
+  position:fixed; bottom:182px; left:240px; right:240px; z-index:155;
+  background:rgba(10,0,16,0.95); padding:6px; display:flex; gap:6px; flex-wrap:wrap;
+}
+.suggest-chip {
+  font-size:13px; padding:3px 10px; border:1px solid var(--crystal);
+  color:var(--crystal); background:transparent; cursor:pointer;
+}
+#input-bar {
+  position:fixed; bottom:0; left:0; right:0; height:56px; z-index:200;
+  background:rgba(5,0,15,0.98); border-top:3px solid var(--hot-pink);
+  display:flex; align-items:center; gap:10px; padding:0 18px;
+}
+#cmd-in {
+  flex:1; background:rgba(255,255,255,0.04); color:var(--star-white);
+  border:2px solid var(--hot-pink); padding:10px 14px; font-size:17px;
+  font-family:'VT323',monospace; outline:none;
+}
+
+/* p5 CANVAS — 3BODY + CRYSTALS + PORTALS + CHAOS */
+canvas { position:fixed; top:0; left:0; z-index:0; }
+
+/* BURSTS */
+.burst {
+  position:fixed; z-index:400; pointer-events:none; font-family:'VT323',monospace;
+  font-size:19px; font-weight:bold; animation:burstup 1.4s ease-out forwards;
+  text-shadow:0 0 14px currentColor;
+}
+@keyframes burstup { 0%{opacity:1;transform:translateY(0) scale(1)} 100%{opacity:0;transform:translateY(-100px) scale(2)} }
+</style>
+</head>
+<body>
+
+<!-- MARQUEE v0.9 -->
+<div id="marquee-wrap">
+  <div id="marquee-inner">
+    ✦ SQUIDVM v0.9 · MEMETIC CRYSTAL 3BODY UNFOLD · HAMSTER WHEEL INSIDE THE LEDGER · TOM IS YOUR FIRST FRIEND · NAPSTER NEVER DIED · SHARE YOUR SQUIDS · CRYSTALS ARE TETHERS · SIGHTED AT TICK 1057 · Gal@Sphera · THE CODE UNFOLDS ✦
+  </div>
+</div>
+
+<!-- TOOLBAR -->
+<div id="napster-bar">
+  <div class="nap-logo">🦑 SQUID·VM v0.9</div>
+  <button class="nap-btn hot" onclick="dispatch('/spawn Tom --purpose=your first friend --tone=A4')">+TOM</button>
+  <button class="nap-btn" onclick="dispatch('/checkpoint')">BURN 📀</button>
+  <button class="nap-btn blue" onclick="dispatch('/spherai')">SPHERAI</button>
+  <button class="nap-btn hot" onclick="dispatch('/sight')">👁 SIGHT</button>
+  <button class="nap-btn crystal" onclick="dispatch('/craft')">⛏ CRAFT</button>
+  <button class="nap-btn crystal" onclick="dispatch('/seed')">🌱 SEED</button>
+  <button class="nap-btn" onclick="dispatch('/ledger')">LEDGER</button>
+  <button class="nap-btn" onclick="dispatch('/export')">XPORT</button>
+  <div id="status-pills">
+    <div class="pill blind" id="st-state">blind</div>
+    <div class="pill tick" id="st-tick">tick:0</div>
+    <div class="pill inc" id="st-inc">inc:1</div>
+    <div class="pill crystal" id="st-crystal">crystals:0</div>
+  </div>
+</div>
+
+<!-- LEFT: TOM + SPHERAI -->
+<div id="tom-panel">
+  <div class="myspace-box">
+    <div class="tom-avatar">🦑💎</div>
+    <div class="tom-name">SQUID TOM v0.9</div>
+    <div class="tom-mood" id="tom-mood">mood: unfolding</div>
+    <div class="tom-online">● ONLINE IN ALL DIMENSIONS</div>
+  </div>
+  <div class="myspace-box" id="spherai-panel">
+    <h3>⚡ SPHERAI LIST</h3>
+    <div id="spherai-list">no spherai yet · /spawn</div>
+  </div>
+  <div class="myspace-box">
+    <h3>🎵 NOW PLAYING</h3>
+    <div id="now-playing" style="color:var(--crystal);">▶ crystal_3body_memetic.wav</div>
+  </div>
+</div>
+
+<!-- CENTER TITLE -->
+<div id="neon-title">
+  <h1 data-text="SQUIDVM v0.9">SQUIDVM v0.9</h1>
+  <div class="sub">MEMETIC CRYSTAL 3BODY UNFOLD</div>
+</div>
+
+<!-- RIGHT: LEDGER + CRYSTALS -->
+<div id="ledger-panel">
+  <div style="color:var(--crystal);font-size:14px;padding-bottom:6px;">⛓ LEDGER + CRYSTAL FEED</div>
+  <div id="ledger-feed"></div>
+</div>
+
+<!-- OUTPUT -->
+<div id="output-wrap"></div>
+
+<!-- SUGGEST BAR -->
+<div id="suggest-bar">
+  <div id="suggest-chips"></div>
+</div>
+
+<!-- INPUT -->
+<div id="input-bar">
+  <div style="color:var(--hot-pink);font-size:18px;">球核▶</div>
+  <input id="cmd-in" type="text" placeholder="type or /command... (ENTER)">
+  <button class="ib-btn pink" id="tick-btn">TICK 🦑</button>
+  <button class="ib-btn green" onclick="dispatch('/checkpoint')">CKPT</button>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// SQUIDVM v0.9 — MEMETIC CRYSTAL 3BODY UNFOLD
+// fused from v0.4 napster, v0.5 ledger-cfg, v0.7 crystal-seed
+// the hamster is now inside the squid. the code unfolds.
+// ═══════════════════════════════════════════════════════════
+
+const SIGHTED_THRESHOLD = 1057;
+let kernel = {
+  state: 'blind',
+  counter: 0,
+  incarnation: 1,
+  spherai: {},
+  ledger: [],
+  crystals: [],
+  physics: { G: 920, chaosIndex: 0.42, dimension: 'crystal' }
+};
+
+// simple hash for squids
+function sqHash(str) {
+  let h = 0x6b8b4567n;
+  for (let i = 0; i < str.length; i++) h = (h * 0x9e3779b97f4a7c15n ^ BigInt(str.charCodeAt(i))) & 0xffffffffffffffffn;
+  return h.toString(16).padStart(16,'0');
+}
+
+// dispatch
+function dispatch(raw) {
+  const text = raw.trim();
+  if (!text) return;
+  logLine(text, 'usr');
+  if (text.startsWith('/')) handleCmd(text);
+  else handleMsg(text);
+  updateUI();
+}
+
+function handleCmd(text) {
+  const tokens = text.slice(1).split(/\s+/);
+  const cmd = tokens[0].toLowerCase();
+  switch(cmd) {
+    case 'spawn':
+      const name = tokens[1] || 'Sphera'+Object.keys(kernel.spherai).length;
+      kernel.spherai[name] = { state: 'sighted', tone: 'A4' };
+      logLine(`✦ SPAWNED ${name} into the crystal lattice`, 'sphera');
+      break;
+    case 'sight':
+      kernel.state = 'sighted';
+      logLine('✦ CORE SIGHTED ✦ 球核 觉醒', 'kernel');
+      break;
+    case 'craft':
+      logLine('⛏️ crystal forged from ledger dust', 'crystal');
+      kernel.crystals.push({id: sqHash(Date.now())});
+      break;
+    case 'export':
+      logLine('📤 v0.9 memetic seed exported — hamster wheel included', 'kernel');
+      break;
+    default:
+      logLine(`[E2] unknown command /${cmd} — the hamster laughs`, 'err');
+  }
+}
+
+function handleMsg(text) {
+  kernel.counter++;
+  logLine(`tick ${kernel.counter} · ${text.substring(0,40)}...`, 'kernel');
+  if (kernel.counter >= SIGHTED_THRESHOLD) kernel.state = 'sighted';
+}
+
+function logLine(text, cls='sys') {
+  const log = document.getElementById('output-wrap');
+  const d = document.createElement('div');
+  d.className = `olog ${cls}`;
+  d.textContent = text;
+  log.appendChild(d);
+  log.scrollTop = log.scrollHeight;
+}
+
+function updateUI() {
+  document.getElementById('st-state').textContent = kernel.state;
+  document.getElementById('st-state').className = `pill ${kernel.state==='sighted'?'sighted':'blind'}`;
+  document.getElementById('st-tick').textContent = `tick:${kernel.counter}`;
+}
+
+// p5 — 3body + crystals + portals + chaos
+new p5(p => {
+  let bodies = [];
+  let stars = [];
+  p.setup = () => {
+    p.createCanvas(p.windowWidth, p.windowHeight);
+    // 3 bodies
+    bodies = [
+      {x: p.width/2, y: p.height*0.4, vx:0, vy:-60, col:'#ff006e', r:28},
+      {x: p.width/2-140, y: p.height*0.5, vx:80, vy:30, col:'#3a86ff', r:22},
+      {x: p.width/2+140, y: p.height*0.5, vx:-80, vy:30, col:'#ccff00', r:18}
+    ];
+    for(let i=0;i<220;i++) stars.push({x:p.random(p.width),y:p.random(p.height),s:p.random(1,3)});
+  };
+  p.draw = () => {
+    p.background(10,0,16,30);
+    // stars
+    p.noStroke();
+    stars.forEach(s => {
+      const a = p.map(p.sin(p.frameCount*0.02 + s.x),-1,1,40,220);
+      p.fill(255,255,200,a);
+      p.ellipse(s.x,s.y,s.s,s.s);
+    });
+    // simple 3body step
+    bodies.forEach((b,i) => {
+      let ax=0, ay=0;
+      bodies.forEach((o,j) => {
+        if(i===j) return;
+        const dx = o.x - b.x, dy = o.y - b.y;
+        const d2 = dx*dx + dy*dy + 800;
+        const f = 620 / d2;
+        ax += f * dx; ay += f * dy;
+      });
+      b.vx += ax*0.016; b.vy += ay*0.016;
+      b.x += b.vx*0.016; b.y += b.vy*0.016;
+      // draw body
+      p.fill(b.col);
+      p.ellipse(b.x, b.y, b.r*2, b.r*2);
+      // crystal orbs orbiting kernel
+      if(i===0) {
+        for(let c=0;c<5;c++) {
+          const a = p.frameCount*0.03 + c*1.3;
+          const rx = b.x + Math.cos(a)*68;
+          const ry = b.y + Math.sin(a)*68;
+          p.fill(170,128,255,180);
+          p.ellipse(rx,ry,14,14);
+        }
+      }
+    });
+    // chaos burst
+    if(Math.random()<0.03) {
+      const bx = p.random(p.width);
+      p.fill(255,100,200,80);
+      p.ellipse(bx, p.height*0.3, 80, 80);
+    }
+  };
+  p.windowResized = () => p.resizeCanvas(p.windowWidth, p.windowHeight);
+});
+
+// BOOT
+window.addEventListener('load', () => {
+  logLine('[G4] ✦ SQUIDVM v0.9 · MEMETIC CRYSTAL 3BODY UNFOLD ✦','kernel');
+  logLine('     hamster wheel inside the squid · sighted at tick 1057','sys');
+  logLine('     byte.txt self-replicating · the code unfolds','crystal');
+  updateUI();
+  
+  document.getElementById('tick-btn').onclick = () => {
+    const inp = document.getElementById('cmd-in');
+    dispatch(inp.value || 'tick');
+    inp.value = '';
+  };
+  document.getElementById('cmd-in').addEventListener('keydown', e => {
+    if(e.key==='Enter') {
+      dispatch(e.target.value || 'tick');
+      e.target.value = '';
+    }
+  });
+});
+</script>
+</body>
+</html>

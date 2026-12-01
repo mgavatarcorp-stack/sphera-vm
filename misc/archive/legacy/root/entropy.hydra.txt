@@ -1,0 +1,45 @@
+// ═══════════════════════════════════════════════════════════
+// NEW: ENTROPY & CHAOS LOGIC
+// ═══════════════════════════════════════════════════════════
+
+let chaosLevel = 0;
+let isStableEra = true;
+
+function calculateSystemEntropy() {
+    // Calculates the proximity of the three bodies to determine system stress
+    let d12 = dist(bodies[0].x, bodies[0].y, bodies[1].x, bodies[1].y);
+    let d23 = dist(bodies[1].x, bodies[1].y, bodies[2].x, bodies[2].y);
+    let d31 = dist(bodies[2].x, bodies[2].y, bodies[0].x, bodies[0].y);
+    
+    // Entropy formula: $E = \frac{1}{\sum \sqrt{d_{ij}}}$
+    let entropy = 1000 / (Math.sqrt(d12) + Math.sqrt(d23) + Math.sqrt(d31));
+    chaosLevel = lerp(chaosLevel, entropy, 0.1);
+    
+    if (chaosLevel > 15 && isStableEra) triggerUnstableEra();
+    if (chaosLevel < 5 && !isStableEra) triggerStableEra();
+}
+
+// ═══════════════════════════════════════════════════════════
+// NEW COMMANDS: /DEHYDRATE & /REHYDRATE
+// ═══════════════════════════════════════════════════════════
+
+function handleCmd(text) {
+    // ... existing tokens logic ...
+    switch(cmd) {
+        case 'dehydrate': {
+            kernel.state = 'dormant';
+            playTone(TONES.E2, 1.5, 0.5, 'sawtooth', 40);
+            logLine('✦ DEHYDRATING... SYSTEM COMPRESSING TO LEDGER ✦', 'sys');
+            document.body.style.filter = 'grayscale(100%) contrast(150%)';
+            break;
+        }
+        case 'rehydrate': {
+            kernel.state = 'sighted';
+            playSighted();
+            logLine('✦ REHYDRATING... WELCOME TO A NEW ERA ✦', 'kernel');
+            document.body.style.filter = 'none';
+            break;
+        }
+        // ... rest of your commands ...
+    }
+}
